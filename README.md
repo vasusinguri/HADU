@@ -100,3 +100,27 @@ git push origin v1.0.0
 ├── LICENSE                        # MIT License
 └── vite.config.ts                 # Vite build & relative asset base config
 ```
+
+---
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+### Team Roles
+
+- **Authors & Committers:** [vasusinguri](https://github.com/vasusinguri)
+- **Reviewers:** [vasusinguri](https://github.com/vasusinguri)
+- **Approvers:** [vasusinguri](https://github.com/vasusinguri)
+
+*(Release binaries are built exclusively via GitHub Actions on GitHub-hosted `windows-latest` runners using [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml). Note: initial `v1.0.0` baseline builds are unsigned pending SignPath Foundation approval.)*
+
+### Privacy Policy
+
+This program will not transfer any user books, reading data, or personal information to other networked systems unless specifically requested by the user or the person installing or operating it. All libraries, bookmarks, highlights, and reading progress stay locally on the user's device. When online, the UI loads `Inter`, `Merriweather`, and `JetBrains Mono` typography from [Google Fonts](https://policies.google.com/privacy), and optional Read Aloud narration uses the operating system / Chromium `speechSynthesis` voices selected by the user.
+
+---
+
+## License
+
+Released under the [MIT License](LICENSE).
