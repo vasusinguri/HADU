@@ -1,0 +1,108 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(120, 113, 108, 0.35);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(180, 83, 9, 0.65);
+}
+
+/* Smooth fade & slide animations */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(6px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes slideRight {
+  from { transform: translateX(-100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { transform: translate(-50%, 20px); opacity: 0; }
+  to { transform: translate(-50%, 0); opacity: 1; }
+}
+
+@keyframes pulseGlow {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-slide-right {
+  animation: slideRight 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-slide-up {
+  animation: slideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Subtle micro-interaction utility for cards */
+.book-card-hover {
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.book-card-hover:hover {
+  transform: translateY(-4px);
+}
+
+/* Font helpers */
+.font-dyslexic {
+  font-family: 'OpenDyslexic', 'Comic Sans MS', sans-serif !important;
+}
+
+/* HADU Frosted Glass & Luminous Selector System */
+@layer components {
+  .hadu-glass {
+    @apply bg-vellum-50/70 dark:bg-espresso-850/65 backdrop-blur-2xl backdrop-saturate-150 border border-white/60 dark:border-white/15;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  }
+
+  .dark .hadu-glass {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+
+  .hadu-frost {
+    @apply bg-vellum-50/55 dark:bg-espresso-900/55 backdrop-blur-2xl backdrop-saturate-150 border border-white/60 dark:border-white/15;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 16px 40px -12px rgba(28, 25, 23, 0.18);
+  }
+
+  .dark .hadu-frost {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 20px 48px -12px rgba(0, 0, 0, 0.65);
+  }
+
+  .hadu-pill-active {
+    @apply bg-gradient-to-r from-ribbon-600 to-ribbon-500 text-white dark:from-ribbon-400 dark:to-amber-300 dark:text-espresso-950 font-semibold shadow-[0_0_16px_rgba(217,119,6,0.32)] dark:shadow-[0_0_18px_rgba(245,158,11,0.38)];
+  }
+
+  .hadu-card-selected {
+    @apply border-ribbon-600 dark:border-ribbon-400 bg-ribbon-100/85 dark:bg-ribbon-400/20 backdrop-blur-md text-vellum-900 dark:text-white font-semibold shadow-[0_0_14px_rgba(217,119,6,0.2)];
+  }
+}
+
