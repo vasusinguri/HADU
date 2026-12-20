@@ -3,6 +3,9 @@
   "appId": "com.hadu.reader",
   "productName": "HADU",
   "copyright": "Copyright © 2026 HADU",
+  "compression": "maximum",
+  "electronLanguages": ["en-US"],
+  "npmRebuild": false,
   "directories": {
     "output": "release"
   },
@@ -10,7 +13,9 @@
     "dist/**/*",
     "electron/**/*",
     "public/icon.ico",
-    "package.json"
+    "package.json",
+    "!node_modules",
+    "!node_modules/**/*"
   ],
   "win": {
     "icon": "public/icon.ico",
