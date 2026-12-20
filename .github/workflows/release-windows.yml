@@ -29,7 +29,7 @@ jobs:
       - name: TypeScript check & Vite production build
         run: npm run build
 
-      - name: Build Windows Installer & Portable Executable
+      - name: Build Windows Installers & Store Package
         run: npx electron-builder --win --config electron-builder.json --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
@@ -49,3 +49,9 @@ jobs:
         with:
           name: hadu-windows-installer
           path: release/*.exe
+
+      - name: Upload Microsoft Store AppX Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hadu-microsoft-store-appx
+          path: release/*.appx

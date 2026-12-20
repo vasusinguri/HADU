@@ -36,13 +36,18 @@ A modern, privacy-first **Windows Desktop & Web E-Book Reader** for **PDF, EPUB,
 npm install
 ```
 
-### 2. Build Installable Windows App (`.exe`)
+### 2. Build Installable Windows App (`.exe`) & Store Package (`.appx`)
 ```powershell
+# Build NSIS installer, Portable .exe, and Microsoft Store .appx
 npm run build:win
+
+# Build Microsoft Store .appx package only
+npm run build:win:store
 ```
 Outputs to `release/`:
 - `HADU-Setup-1.0.0.exe` — Windows NSIS installer wizard (Desktop & Start Menu shortcuts)
 - `HADU-Portable-1.0.0.exe` — Standalone portable executable
+- `HADU-Store-1.0.0-x64.appx` — Microsoft Store AppX/MSIX submission package
 
 ### 3. Run in Web Development Mode
 ```powershell
@@ -105,7 +110,8 @@ git push origin v1.0.0
 
 ## Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+- **Microsoft Store releases (`.appx`):** Packages uploaded to Microsoft Partner Center (`VasuSinguri.HADU`) are verified, certified, and digitally signed by Microsoft with the official Store signature.
+- **GitHub Releases (`.exe`):** Built exclusively via GitHub Actions on GitHub-hosted `windows-latest` runners using [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml). Standalone `.exe` builds are currently unsigned baseline builds pending future community-backed signing eligibility.
 
 ### Team Roles
 
@@ -113,11 +119,9 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 - **Reviewers:** [vasusinguri](https://github.com/vasusinguri)
 - **Approvers:** [vasusinguri](https://github.com/vasusinguri)
 
-*(Release binaries are built exclusively via GitHub Actions on GitHub-hosted `windows-latest` runners using [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml). Note: initial `v1.0.0` baseline builds are unsigned pending SignPath Foundation approval.)*
-
 ### Privacy Policy
 
-This program will not transfer any user books, reading data, or personal information to other networked systems unless specifically requested by the user or the person installing or operating it. All libraries, bookmarks, highlights, and reading progress stay locally on the user's device. When online, the UI loads `Inter`, `Merriweather`, and `JetBrains Mono` typography from [Google Fonts](https://policies.google.com/privacy), and optional Read Aloud narration uses the operating system / Chromium `speechSynthesis` voices selected by the user.
+See the full privacy notice in [PRIVACY.md](PRIVACY.md).
 
 ---
 

@@ -22,6 +22,10 @@
       {
         "target": "portable",
         "arch": ["x64"]
+      },
+      {
+        "target": "appx",
+        "arch": ["x64"]
       }
     ]
   },
@@ -38,5 +42,15 @@
   },
   "portable": {
     "artifactName": "${productName}-Portable-${version}.${ext}"
+  },
+  "appx": {
+    "identityName": "VasuSinguri.HADU",
+    "publisher": "CN=AF14E420-1472-4916-BA88-9CC2EAF0543C",
+    "publisherDisplayName": "Vasu Singuri",
+    "applicationId": "HADU",
+    "displayName": "HADU",
+    "backgroundColor": "#0A0A0C",
+    "languages": ["en-US"],
+    "artifactName": "${productName}-Store-${version}-${arch}.${ext}"
   }
 }

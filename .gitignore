@@ -6,6 +6,10 @@ release
 *.local
 *.exe
 *.msi
+*.appx
+*.msix
+*.appxbundle
+*.msixupload
 *.blockmap
 *.tsbuildinfo
 builder-effective-config.yaml
