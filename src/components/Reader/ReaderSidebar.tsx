@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Bookmark, Highlight, Book } from '../../types/book';
 import { 
   X, ListTree, Bookmark as BookmarkIcon, Highlighter, 
-  BarChart3, Plus, Trash2, ExternalLink, Clock, BookOpen, Quote
+  BarChart3, Plus, Trash2, ExternalLink, Clock, BookOpen, Quote, ChevronDown
 } from 'lucide-react';
 import { formatReadingTime } from '../../utils/fileParser';
 import {
@@ -53,7 +53,70 @@ export const ReaderSidebar: React.FC<ReaderSidebarProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'toc' | 'bookmarks' | 'highlights' | 'stats'>('toc');
   const [tocFilter, setTocFilter] = useState('');
+  const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set());
   const activeItemRef = useRef<HTMLButtonElement>(null);
+
+  const tocContext: TocMatchContext = useMemo(
+    () => ({
+      format: book.format,
+      currentPage,
+      activeEpubLocation,
+      activeEpubHref,
+      activeSectionId,
+    }),
+    [book.format, currentPage, activeEpubLocation, activeEpubHref, activeSectionId]
+  );
+
+  // Reset expand/collapse state and filter when switching books
+  useEffect(() => {
+    setExpandedKeys(new Set());
+    setTocFilter('');
+  }, [book.id]);
+
+  // Auto-expand only the ancestor path of the currently active nested section when opening Contents
+  useEffect(() => {
+    if (!isOpen || activeTab !== 'toc' || toc.length === 0) return;
+
+    const keysToExpand: string[] = [];
+    const collectActiveAncestors = (items: any[], parentKey: string) => {
+      items.forEach((item, idx) => {
+        const nodeKey = parentKey ? `${parentKey}.${idx}` : `${idx}`;
+        if (
+          Array.isArray(item.subitems) &&
+          item.subitems.length > 0 &&
+          hasMatchingTocDescendant(item.subitems, tocContext)
+        ) {
+          keysToExpand.push(nodeKey);
+          collectActiveAncestors(item.subitems, nodeKey);
+        }
+      });
+    };
+
+    collectActiveAncestors(toc, '');
+    if (keysToExpand.length === 0) return;
+
+    setExpandedKeys((prev) => {
+      let changed = false;
+      const next = new Set(prev);
+      for (const k of keysToExpand) {
+        if (!next.has(k)) {
+          next.add(k);
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [isOpen, activeTab, toc, tocContext]);
+
+  const totalTocCount = useMemo(() => {
+    const countNodes = (items: any[]): number =>
+      items.reduce(
+        (sum, item) =>
+          sum + 1 + (Array.isArray(item.subitems) ? countNodes(item.subitems) : 0),
+        0
+      );
+    return countNodes(toc);
+  }, [toc]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -68,54 +131,84 @@ export const ReaderSidebar: React.FC<ReaderSidebarProps> = ({
     if (isOpen && activeTab === 'toc' && activeItemRef.current) {
       const timer = setTimeout(() => {
         activeItemRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      }, 80);
+      }, 100);
       return () => clearTimeout(timer);
     }
   }, [isOpen, activeTab]);
 
   if (!isOpen) return null;
 
-  const tocContext: TocMatchContext = {
-    format: book.format,
-    currentPage,
-    activeEpubLocation,
-    activeEpubHref,
-    activeSectionId,
+  const isSearching = tocFilter.trim().length > 0;
+
+  const toggleExpand = (nodeKey: string) => {
+    setExpandedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(nodeKey)) {
+        next.delete(nodeKey);
+      } else {
+        next.add(nodeKey);
+      }
+      return next;
+    });
   };
 
-  // Filter TOC items
-  const filterTocItems = (items: any[]): any[] => {
-    if (!tocFilter.trim()) return items;
-    return items.reduce((acc: any[], item: any) => {
+  // Recursively attach deterministic original-tree keys so duplicate titles expand independently
+  const attachTocKeys = (items: any[], parentKey = ''): any[] =>
+    items.map((item: any, idx: number) => {
+      const nodeKey = parentKey ? `${parentKey}.${idx}` : `${idx}`;
+      const hasChildren = Array.isArray(item.subitems) && item.subitems.length > 0;
+      return {
+        ...item,
+        _tocKey: nodeKey,
+        subitems: hasChildren ? attachTocKeys(item.subitems, nodeKey) : [],
+      };
+    });
+
+  // Filter TOC items while preserving stable original tree keys (`_tocKey`)
+  const filterTocItems = (items: any[], parentKey = ''): any[] => {
+    const q = tocFilter.trim().toLowerCase();
+    if (!q) return attachTocKeys(items, parentKey);
+
+    return items.reduce((acc: any[], item: any, idx: number) => {
+      const nodeKey = parentKey ? `${parentKey}.${idx}` : `${idx}`;
       const label = item.label || item.title || '';
-      const match = label.toLowerCase().includes(tocFilter.toLowerCase());
-      const filteredSub = item.subitems ? filterTocItems(item.subitems) : [];
+      const hasRawChildren = Array.isArray(item.subitems) && item.subitems.length > 0;
+      const filteredSub = hasRawChildren ? filterTocItems(item.subitems, nodeKey) : [];
+      const match = label.toLowerCase().includes(q);
       if (match || filteredSub.length > 0) {
-        acc.push({ ...item, subitems: filteredSub });
+        // When a parent Part/Chapter matches search, keep its full subtree browsable
+        const children =
+          match && filteredSub.length === 0 && hasRawChildren
+            ? attachTocKeys(item.subitems, nodeKey)
+            : filteredSub;
+        acc.push({ ...item, _tocKey: nodeKey, subitems: children });
       }
       return acc;
     }, []);
   };
 
   const renderTocItem = (item: any, depth = 0, index = 0) => {
+    const nodeKey = item._tocKey || `${depth}-${index}`;
     const label = item.label || item.title || 'Untitled Section';
     const target = item.href || item.cfi || item.pageNumber || item.dest || item.id;
+    const canNavigate = target !== undefined && target !== null && target !== '';
     const pageRange = formatTocPageRange(item.startPage, item.endPage);
+    const hasChildren = Array.isArray(item.subitems) && item.subitems.length > 0;
+    const isExpanded = isSearching || expandedKeys.has(nodeKey);
     const childMatches = hasMatchingTocDescendant(item.subitems, tocContext);
     const isExactActive = isTocItemDirectMatch(item, tocContext) && !childMatches;
     const isBranchActive = !isExactActive && childMatches;
 
+    const handleNavigate = () => {
+      if (canNavigate) {
+        onSelectChapter(target);
+      }
+    };
+
     return (
-      <div key={item.id || item.href || `${label}-${depth}-${index}`} className="flex flex-col">
-        <button
-          ref={isExactActive ? activeItemRef : undefined}
-          onClick={() => {
-            if (target !== undefined && target !== null && target !== '') {
-              onSelectChapter(target);
-            }
-          }}
-          style={{ paddingLeft: `${12 + depth * 14}px` }}
-          className={`w-full text-left py-2.5 pr-3 text-xs sm:text-sm rounded-xl transition-all active:scale-[0.99] flex items-center justify-between gap-2.5 group ${
+      <div key={nodeKey} className="flex flex-col">
+        <div
+          className={`w-full rounded-xl transition-all flex items-stretch gap-0.5 group ${
             isExactActive
               ? 'bg-ribbon-100/90 dark:bg-ribbon-400/20 backdrop-blur-sm border-l-4 border-ribbon-600 dark:border-ribbon-400 text-vellum-900 dark:text-white font-semibold shadow-[inset_4px_0_12px_-4px_rgba(245,158,11,0.5)]'
               : isBranchActive
@@ -123,34 +216,65 @@ export const ReaderSidebar: React.FC<ReaderSidebarProps> = ({
               : 'text-vellum-900 dark:text-espresso-50 font-medium hover:bg-vellum-900/5 dark:hover:bg-white/10'
           }`}
         >
-          <span className="min-w-0 flex items-center gap-2">
+          <button
+            ref={isExactActive ? activeItemRef : undefined}
+            type="button"
+            onClick={handleNavigate}
+            className="flex-1 min-w-0 text-left py-2.5 pl-2.5 pr-1 text-xs sm:text-sm flex items-center gap-2 rounded-xl active:scale-[0.99] transition-transform"
+          >
             {isExactActive && (
               <span className="w-1.5 h-1.5 rounded-full bg-ribbon-600 dark:bg-ribbon-400 shadow-[0_0_8px_rgba(245,158,11,0.8)] shrink-0" />
             )}
             <span className="line-clamp-2 leading-snug">{label}</span>
-          </span>
-          <span className="flex items-center gap-1.5 shrink-0">
+          </button>
+
+          <div className="flex items-center gap-1 pr-2 shrink-0">
+            {hasChildren ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  toggleExpand(nodeKey);
+                }}
+                aria-expanded={isExpanded}
+                aria-label={isExpanded ? `Collapse ${label}` : `Expand ${label}`}
+                title={isExpanded ? 'Collapse' : 'Expand'}
+                className="p-1.5 rounded-lg text-vellum-600 dark:text-espresso-300 hover:text-vellum-900 dark:hover:text-white hover:bg-vellum-900/10 dark:hover:bg-white/15 active:scale-95 transition-all"
+              >
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                    isExpanded ? 'rotate-180 text-ribbon-700 dark:text-ribbon-300' : ''
+                  }`}
+                />
+              </button>
+            ) : (
+              <ExternalLink
+                className={`w-3 h-3 mr-1 transition-opacity shrink-0 pointer-events-none ${
+                  isExactActive ? 'opacity-80 text-ribbon-700 dark:text-ribbon-300' : 'opacity-0 group-hover:opacity-60'
+                }`}
+              />
+            )}
             {pageRange && (
-              <span
-                className={`text-[11px] font-mono tabular-nums transition-all ${
+              <button
+                type="button"
+                onClick={handleNavigate}
+                className={`text-[11px] font-mono tabular-nums transition-all whitespace-nowrap ${
                   isExactActive
                     ? 'px-1.5 py-0.5 rounded-md hadu-pill-active'
                     : 'text-vellum-600 dark:text-espresso-300 group-hover:text-ribbon-700 dark:group-hover:text-ribbon-300'
                 }`}
               >
                 {pageRange}
-              </span>
+              </button>
             )}
-            <ExternalLink
-              className={`w-3 h-3 transition-opacity shrink-0 ${
-                isExactActive ? 'opacity-80 text-ribbon-700 dark:text-ribbon-300' : 'opacity-0 group-hover:opacity-60'
-              }`}
-            />
-          </span>
-        </button>
-        {item.subitems && item.subitems.length > 0 && (
-          <div className="flex flex-col border-l border-vellum-300/80 dark:border-white/10 ml-3.5 pl-1 my-0.5">
-            {item.subitems.map((sub: any, subIdx: number) => renderTocItem(sub, depth + 1, subIdx))}
+          </div>
+        </div>
+
+        {hasChildren && isExpanded && (
+          <div className="flex flex-col border-l border-vellum-300/70 dark:border-white/10 ml-3 pl-1.5 my-0.5 space-y-0.5">
+            {item.subitems.map((sub: any, subIdx: number) =>
+              renderTocItem(sub, depth + 1, subIdx)
+            )}
           </div>
         )}
       </div>
@@ -238,7 +362,7 @@ export const ReaderSidebar: React.FC<ReaderSidebarProps> = ({
                 />
               </div>
             </div>
-            {toc.length > 5 && (
+            {totalTocCount > 5 && (
               <input
                 type="text"
                 placeholder="Search chapters..."

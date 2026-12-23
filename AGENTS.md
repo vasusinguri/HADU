@@ -58,10 +58,11 @@ This file is automatically loaded by Antigravity for every conversation inside `
 
 - Run `npm run build` after code changes and confirm zero TypeScript/Vite errors.
 - Before adding a new npm dependency, check its bundle impact and verify it does not pull unused native binaries into `release/`.
-- After changing `electron-builder.json`, `build/appx/`, or dependencies, rebuild with `CSC_IDENTITY_AUTO_DISCOVERY=false` and `npx electron-builder --win appx --config electron-builder.json --publish never`, then verify:
+- **Always rebuild the Store `.appx` after completing a release feature** (bump `"version"` in `package.json` first—Store rejects duplicate version numbers): run `CSC_IDENTITY_AUTO_DISCOVERY=false` and `npx electron-builder --win appx --config electron-builder.json --publish never`, then verify:
   - `AppxManifest.xml` matches `VasuSinguri.HADU`, `CN=AF14E420-1472-4916-BA88-9CC2EAF0543C`, `Vasu Singuri`, and expected 4-part version.
   - `release/win-unpacked/resources/app.asar` has zero `node_modules` entries and contains all `dist/`, `electron/`, `public/icon.ico`, and `package.json` files.
   - `.appx` compressed size stays reasonable (`~111 MB` baseline).
+  - Remind the user to upload the new `release/HADU-Store-<version>-x64.appx` to Partner Center as a new submission so the installed Microsoft Store app updates.
 - On Windows 11 with Smart App Control enabled, unsigned local `.exe` binaries are blocked—verify packages structurally and test UI via `npm run dev` without disabling or bypassing Smart App Control.
 
 ## Git & Workflow Notes

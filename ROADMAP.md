@@ -28,19 +28,25 @@ Use this file to capture ideas, think through goals *before* coding, and track w
 - ReadEra-style 3-line section header on tap controls, brightness dimmer, and bottom zoom/scrubber dock
 - Bookmarks, inline highlights, notes, and offline Web Speech narration (TTS)
 - Dual local storage architecture (`HaduStorageAdapter`: Windows `desktop-fs` + browser `IndexedDB`), clean empty fresh start
-- Custom brand logo, `PRIVACY.md`, GitHub Actions CI & Windows release workflows (`v1.0.0` live on GitHub)
+- Brand, Privacy & Docs: Custom logo across app/PWA/Windows/Store tiles (`build/appx/`), `PRIVACY.md`, `README.md`, `AGENTS.md`, `ROADMAP.md`, and `CHANGELOG.md`
+- GitHub Actions CI & Windows release workflows (`v1.0.0` live on GitHub)
 - Package-size optimization: Microsoft Store `.appx` trimmed from `155.02 MB` -> **`111.30 MB`** (`402.85 MB` -> `248.70 MB` uncompressed)
+- **Live on Microsoft Store (`v1.0.0.0`):** Passed Microsoft certification and launched publicly (`VasuSinguri.HADU`).
+
+### `v1.1.0` — Expandable Nested PDF Table of Contents *(Dec 2026)*
+- Fixed `PdfReader.tsx` to preserve nested PDF outline chapters & topics from `pdfjs-dist` (`node.items`)
+- Added collapsible chevron expand/collapse tree UI in `ReaderSidebar.tsx` with aligned page ranges, direct jump navigation on Parts/Chapters/Topics, auto-expanding active branch, and recursive search
+- Packaged into `release/HADU-Store-1.1.0-x64.appx` (`Version="1.1.0.0"`)
 
 ---
 
 ## In Progress
 
-- **Microsoft Store Certification (`Submission 1` — `v1.0.0.0`):** Submitted on Partner Center (`VasuSinguri.HADU`); waiting for certification & publishing completion.
-  - Once live, add the Microsoft Store download link (`https://apps.microsoft.com/detail/...`) to `README.md`.
+- **Microsoft Store Update (`v1.1.0.0`):** Upload `release/HADU-Store-1.1.0-x64.appx` as a new submission in Partner Center so the installed Store app receives the expandable Table of Contents update.
 
 ---
 
-## Next (`v1.0.1` / `v1.1.0`)
+## Next (`v1.1.0` continued / future versions)
 
 *(Move 1–3 prioritized items here from `Ideas`, filled out with the Feature Card Template above.)*
 

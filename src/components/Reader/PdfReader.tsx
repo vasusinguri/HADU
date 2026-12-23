@@ -571,11 +571,19 @@ export const PdfReader: React.FC<PdfReaderProps> = ({
               return Promise.all(
                 nodes.map(async (node) => {
                   const startPage = await resolveOutlinePage(node.dest);
-                  const subitems = Array.isArray(node.subitems)
-                    ? await enrichOutline(node.subitems)
+                  // pdfjs-dist getOutline() nests child chapters/topics under `items` (EPUB uses `subitems`)
+                  const rawChildren = Array.isArray(node.items)
+                    ? node.items
+                    : Array.isArray(node.subitems)
+                    ? node.subitems
                     : undefined;
+                  const subitems =
+                    rawChildren && rawChildren.length > 0
+                      ? await enrichOutline(rawChildren)
+                      : undefined;
+                  const { items: _rawItems, ...rest } = node;
                   return {
-                    ...node,
+                    ...rest,
                     startPage,
                     pageNumber: startPage,
                     ...(subitems ? { subitems } : {}),
