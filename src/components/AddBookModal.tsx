@@ -1,8 +1,7 @@
-import React, { useState, useRef } from 'react';
-import { X, UploadCloud, FileText, CheckCircle2, AlertCircle } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { X, UploadCloud, AlertCircle } from 'lucide-react';
 import { parseUploadedFile } from '../utils/fileParser';
-import { saveBook } from '../db/database';
-import { Book } from '../types/book';
+import { saveBook, getStorageBackendKind } from '../db/database';
 
 interface AddBookModalProps {
   isOpen: boolean;
@@ -20,6 +19,18 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
   const [progressMsg, setProgressMsg] = useState<string>('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isProcessing) {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, isProcessing, onClose]);
 
   if (!isOpen) return null;
 
@@ -88,7 +99,9 @@ export const AddBookModal: React.FC<AddBookModalProps> = ({
               Add Books to Library
             </h3>
             <p className="text-xs text-vellum-600 dark:text-espresso-300">
-              Files are stored securely offline in your browser's IndexedDB.
+              {getStorageBackendKind() === 'desktop-fs'
+                ? 'Files are stored privately on your device inside your HADU library folder.'
+                : 'Files are stored privately on this device in your browser (IndexedDB).'}
             </p>
           </div>
           <button

@@ -1,6 +1,6 @@
-import React from 'react';
-import { ReaderSettings, ReaderTheme, FontFamily, ViewMode } from '../../types/book';
-import { X, Sun, Moon, Coffee, Sparkles, Type, AlignLeft, BookOpen, Scroll, Leaf, Check } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { ReaderSettings, ReaderTheme, FontFamily } from '../../types/book';
+import { X, Sun, Moon, Coffee, Sparkles, Type, BookOpen, Scroll, Leaf, Check } from 'lucide-react';
 
 interface ReaderSettingsModalProps {
   isOpen: boolean;
@@ -17,6 +17,18 @@ export const ReaderSettingsModal: React.FC<ReaderSettingsModalProps> = ({
   onUpdateSettings,
   isPdf = false
 }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const themes: { id: ReaderTheme; label: string; icon: React.ReactNode; bg: string; text: string; border: string }[] = [
@@ -27,11 +39,16 @@ export const ReaderSettingsModal: React.FC<ReaderSettingsModalProps> = ({
     { id: 'amoled', label: 'OLED', icon: <Sparkles className="w-4 h-4" />, bg: 'bg-black', text: 'text-white', border: 'border-white/15' },
   ];
 
-  const fonts: { id: FontFamily; label: string; fontClass: string }[] = [
+  const fonts: { id: FontFamily; label: string; fontClass: string; title?: string }[] = [
     { id: 'serif', label: 'Serif (Merriweather)', fontClass: 'font-serif' },
     { id: 'sans', label: 'Sans (Inter)', fontClass: 'font-sans' },
     { id: 'mono', label: 'Mono (Code)', fontClass: 'font-mono' },
-    { id: 'dyslexic', label: 'OpenDyslexic', fontClass: 'font-dyslexic' },
+    {
+      id: 'dyslexic',
+      label: 'OpenDyslexic (System)',
+      fontClass: 'font-dyslexic',
+      title: 'Uses OpenDyslexic if installed on your device, otherwise sans-serif fallback.'
+    },
   ];
 
   return (
@@ -99,6 +116,7 @@ export const ReaderSettingsModal: React.FC<ReaderSettingsModalProps> = ({
                       key={f.id}
                       onClick={() => onUpdateSettings({ fontFamily: f.id })}
                       aria-pressed={settings.fontFamily === f.id}
+                      title={f.title}
                       className={`px-3 py-2.5 rounded-xl border-2 text-left text-sm transition-all active:scale-95 flex items-center justify-between gap-2 ${f.fontClass} ${
                         settings.fontFamily === f.id
                           ? 'hadu-card-selected'

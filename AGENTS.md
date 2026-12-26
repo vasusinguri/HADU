@@ -36,6 +36,7 @@ This file is automatically loaded by Antigravity for every conversation inside `
 ## Versioning & Microsoft Store Rules (Critical)
 
 - **Always use 3-part SemVer** in `package.json` (e.g., `1.0.0`, `1.0.1`, `1.1.0`, `2.0.0`). Never shorten to `"1.0"`. `electron-builder` converts it to 4-part Store format (`1.0.0.0`) in `AppxManifest.xml`.
+- **Single Source of Truth for App Version:** The sidebar version badge (`src/components/Navbar.tsx`) reads `__APP_VERSION__` injected from `package.json` via `vite.config.ts` (`define`). Never hardcode version strings in UI components.
 - **Never change existing Git release tags** (e.g., `v1.0.0`). Bump `"version"` for new releases.
 - **Never modify these 3 Microsoft Store Identity fields** in `electron-builder.json` (`appx`) for HADU updates:
   - `identityName`: `"VasuSinguri.HADU"`
@@ -70,3 +71,4 @@ This file is automatically loaded by Antigravity for every conversation inside `
 - `.github/workflows/ci.yml` runs `CI Build Check` on pushes/PRs to `main`.
 - `.github/workflows/release-windows.yml` builds `.exe` installers and the `hadu-microsoft-store-appx` artifact (`release/*.appx`) on `v*` tags and `workflow_dispatch`.
 - Build one feature per branch/chat using `ROADMAP.md` (use `/grill-me` to refine ideas and `/plan` before multi-file edits).
+- After finishing a feature or fix batch, **ask the user for confirmation before pushing to GitHub** (never push automatically). Do not commit `store-assets/`.

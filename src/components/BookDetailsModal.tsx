@@ -1,11 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Book, BookShelf } from '../types/book';
 import { 
-  X, Save, BookOpen, Clock, Tag, HardDrive, 
-  Play, Download, Calendar, CheckCircle2, Star, Check
+  X, Save, BookOpen, Play, Download, Check
 } from 'lucide-react';
 import { formatReadingTime, formatFileSize } from '../utils/fileParser';
-import { updateBookMetadata, updateBookShelf, toggleFavorite, exportBookFile } from '../db/database';
+import { updateBookMetadata, updateBookShelf, exportBookFile } from '../db/database';
 import { useToast } from '../context/ToastContext';
 
 interface BookDetailsModalProps {
@@ -23,15 +22,37 @@ export const BookDetailsModal: React.FC<BookDetailsModalProps> = ({
   onUpdated,
   onOpenBook
 }) => {
-  if (!isOpen || !book) return null;
-
-  const [title, setTitle] = useState(book.title);
-  const [author, setAuthor] = useState(book.author);
-  const [shelf, setShelf] = useState<BookShelf>(book.shelf);
+  const [title, setTitle] = useState(book?.title ?? '');
+  const [author, setAuthor] = useState(book?.author ?? '');
+  const [shelf, setShelf] = useState<BookShelf>(book?.shelf ?? 'reading');
   const [isSaving, setIsSaving] = useState(false);
   const { showToast } = useToast();
 
+  useEffect(() => {
+    if (isOpen && book) {
+      setTitle(book.title);
+      setAuthor(book.author);
+      setShelf(book.shelf);
+      setIsSaving(false);
+    }
+  }, [isOpen, book]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen || !book) return null;
+
   const handleSave = async () => {
+    if (!book) return;
     setIsSaving(true);
     await updateBookMetadata(book.id, { title, author });
     if (shelf !== book.shelf) {

@@ -1,5 +1,6 @@
 import * as pdfjsLib from 'pdfjs-dist';
 import ePub from 'epubjs';
+import JSZip from 'jszip';
 import { Book, BookFormat } from '../types/book';
 
 // Set worker path
@@ -137,27 +138,18 @@ export function generateArtisticCover(title: string, author: string, format: Boo
   return canvas.toDataURL('image/jpeg', 0.85);
 }
 
-export async function extractPdfCover(data: ArrayBuffer): Promise<string | null> {
+async function renderPdfCoverFromDoc(pdf: any): Promise<string | null> {
   try {
-    const loadingTask = pdfjsLib.getDocument({ data: data.slice(0) });
-    const pdf = await loadingTask.promise;
     const page = await pdf.getPage(1);
-    
     const viewport = page.getViewport({ scale: 0.6 });
     const canvas = document.createElement('canvas');
     canvas.width = viewport.width;
     canvas.height = viewport.height;
     const ctx = canvas.getContext('2d');
-    
     if (!ctx) return null;
 
-    // Render page
-    const renderContext = {
-      canvasContext: ctx,
-      viewport: viewport
-    };
-    // @ts-ignore
-    await page.render(renderContext).promise;
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    page.cleanup?.();
     return canvas.toDataURL('image/jpeg', 0.85);
   } catch (err) {
     console.warn('Could not extract PDF cover:', err);
@@ -165,26 +157,96 @@ export async function extractPdfCover(data: ArrayBuffer): Promise<string | null>
   }
 }
 
-export async function extractEpubCover(data: ArrayBuffer): Promise<string | null> {
+export async function extractPdfCover(data: ArrayBuffer): Promise<string | null> {
+  let loadingTask: any = null;
+  let pdf: any = null;
   try {
-    const book = ePub(data.slice(0));
-    await book.ready;
-    const coverUrl = await book.coverUrl();
-    if (coverUrl) {
-      // Fetch cover image blob and convert to dataURL
-      const resp = await fetch(coverUrl);
-      const blob = await resp.blob();
-      return new Promise((resolve) => {
-        const reader = new FileReader();
-        reader.onloadend = () => resolve(reader.result as string);
-        reader.readAsDataURL(blob);
-      });
-    }
+    loadingTask = pdfjsLib.getDocument({ data: data.slice(0) });
+    pdf = await loadingTask.promise;
+    return await renderPdfCoverFromDoc(pdf);
+  } catch (err) {
+    console.warn('Could not extract PDF cover:', err);
     return null;
+  } finally {
+    try { await pdf?.destroy?.(); } catch {}
+    try { await loadingTask?.destroy?.(); } catch {}
+  }
+}
+
+async function readEpubCoverFromBook(book: any): Promise<string | null> {
+  try {
+    const coverUrl = await book.coverUrl();
+    if (!coverUrl) return null;
+    const resp = await fetch(coverUrl);
+    const blob = await resp.blob();
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.readAsDataURL(blob);
+    });
   } catch (err) {
     console.warn('Could not extract EPUB cover:', err);
     return null;
   }
+}
+
+export async function extractEpubCover(data: ArrayBuffer): Promise<string | null> {
+  let book: any = null;
+  try {
+    book = ePub(data.slice(0));
+    await book.ready;
+    return await readEpubCoverFromBook(book);
+  } catch (err) {
+    console.warn('Could not extract EPUB cover:', err);
+    return null;
+  } finally {
+    try { book?.destroy?.(); } catch {}
+  }
+}
+
+async function extractCbzMetadataAndCover(
+  data: ArrayBuffer
+): Promise<{ coverUrl: string | null; totalPages: number }> {
+  const zip = await JSZip.loadAsync(data.slice(0));
+  const imageFiles: { name: string; file: JSZip.JSZipObject }[] = [];
+  zip.forEach((relativePath, file) => {
+    if (!file.dir && /\.(jpe?g|png|webp|gif|avif|bmp)$/i.test(relativePath)) {
+      imageFiles.push({ name: relativePath, file });
+    }
+  });
+  imageFiles.sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
+  );
+
+  let coverUrl: string | null = null;
+  if (imageFiles.length > 0) {
+    const blob = await imageFiles[0].file.async('blob');
+    const objectUrl = URL.createObjectURL(blob);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('Failed to decode CBZ cover image'));
+        el.src = objectUrl;
+      });
+      const maxWidth = 360;
+      const ratio = img.naturalWidth > 0 ? Math.min(1, maxWidth / img.naturalWidth) : 1;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * ratio));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * ratio));
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        coverUrl = canvas.toDataURL('image/jpeg', 0.82);
+      }
+    } catch (err) {
+      console.warn('Could not render CBZ cover:', err);
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  return { coverUrl, totalPages: imageFiles.length };
 }
 
 export async function parseUploadedFile(file: File): Promise<Book> {
@@ -196,9 +258,11 @@ export async function parseUploadedFile(file: File): Promise<Book> {
   let description: string | undefined = undefined;
 
   if (format === 'pdf') {
+    let loadingTask: any = null;
+    let pdf: any = null;
     try {
-      const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer.slice(0) });
-      const pdf = await loadingTask.promise;
+      loadingTask = pdfjsLib.getDocument({ data: arrayBuffer.slice(0) });
+      pdf = await loadingTask.promise;
       totalPages = pdf.numPages;
       const meta = await pdf.getMetadata();
       const info = meta?.info as any;
@@ -208,14 +272,18 @@ export async function parseUploadedFile(file: File): Promise<Book> {
       if (info?.Author && info.Author.trim().length > 1) {
         author = info.Author.trim();
       }
-      const extractedCover = await extractPdfCover(arrayBuffer);
+      const extractedCover = await renderPdfCoverFromDoc(pdf);
       if (extractedCover) coverUrl = extractedCover;
     } catch (e) {
       console.warn('Error reading PDF metadata:', e);
+    } finally {
+      try { await pdf?.destroy?.(); } catch {}
+      try { await loadingTask?.destroy?.(); } catch {}
     }
   } else if (format === 'epub') {
+    let book: any = null;
     try {
-      const book = ePub(arrayBuffer.slice(0));
+      book = ePub(arrayBuffer.slice(0));
       await book.ready;
       const meta = await book.loaded.metadata;
       if (meta?.title && meta.title.trim().length > 1) {
@@ -227,10 +295,20 @@ export async function parseUploadedFile(file: File): Promise<Book> {
       if (meta?.description) {
         description = meta.description;
       }
-      const extractedCover = await extractEpubCover(arrayBuffer);
+      const extractedCover = await readEpubCoverFromBook(book);
       if (extractedCover) coverUrl = extractedCover;
     } catch (e) {
       console.warn('Error reading EPUB metadata:', e);
+    } finally {
+      try { book?.destroy?.(); } catch {}
+    }
+  } else if (format === 'cbz') {
+    try {
+      const cbzInfo = await extractCbzMetadataAndCover(arrayBuffer);
+      if (cbzInfo.totalPages > 0) totalPages = cbzInfo.totalPages;
+      if (cbzInfo.coverUrl) coverUrl = cbzInfo.coverUrl;
+    } catch (e) {
+      console.warn('Error reading CBZ comic archive:', e);
     }
   }
 

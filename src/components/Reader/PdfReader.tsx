@@ -12,6 +12,7 @@ interface PdfReaderProps {
   onOutlineLoaded?: (outline: any[]) => void;
   jumpToPage?: number | null;
   rotation?: number;
+  onRotationChange?: (rotation: number) => void;
   zoomAction?: { type: 'in' | 'out' | 'reset'; id: number } | null;
   onZoomChange?: (scale: number, fitScale: number) => void;
   onPersistZoom?: (zoomScale: number | undefined) => void;
@@ -23,6 +24,7 @@ interface PdfPageItemProps {
   scale: number;
   rotation: number;
   themeFilter: string;
+  isDarkTheme: boolean;
   defaultWidth: number;
   defaultHeight: number;
   initialNearViewport: boolean;
@@ -37,6 +39,7 @@ const PdfPageItem: React.FC<PdfPageItemProps> = React.memo(({
   scale,
   rotation,
   themeFilter,
+  isDarkTheme,
   defaultWidth,
   defaultHeight,
   initialNearViewport,
@@ -46,6 +49,8 @@ const PdfPageItem: React.FC<PdfPageItemProps> = React.memo(({
 }) => {
   const pageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const textLayerRef = useRef<HTMLDivElement>(null);
+  const textLayerInstanceRef = useRef<any>(null);
   const [isNearViewport, setIsNearViewport] = useState<boolean>(initialNearViewport);
   const [baseSize, setBaseSize] = useState<{ width: number; height: number }>({
     width: defaultWidth,
@@ -211,6 +216,76 @@ const PdfPageItem: React.FC<PdfPageItemProps> = React.memo(({
     };
   }, [isNearViewport, pdfDoc, pageNum, scale, rotation, defaultWidth, defaultHeight]);
 
+  // Render PDF.js v4 TextLayer once per page/rotation; CSS --scale-factor tracks smooth zoom at 60fps
+  useEffect(() => {
+    const container = textLayerRef.current;
+    if (!isNearViewport || !pdfDoc || !container) {
+      if (textLayerInstanceRef.current) {
+        try {
+          textLayerInstanceRef.current.cancel();
+        } catch (e) {}
+        textLayerInstanceRef.current = null;
+      }
+      if (container) {
+        container.replaceChildren();
+      }
+      return;
+    }
+
+    let isCancelled = false;
+
+    const renderTextLayer = async () => {
+      try {
+        const page = await pdfDoc.getPage(pageNum);
+        if (isCancelled || !textLayerRef.current) return;
+
+        const pageNativeRotation = typeof page.rotate === 'number' ? page.rotate : 0;
+        const effectiveRotation = (pageNativeRotation + rotation) % 360;
+        const baseViewport = page.getViewport({ scale: 1, rotation: effectiveRotation });
+
+        container.replaceChildren();
+        const textLayer = new pdfjsLib.TextLayer({
+          textContentSource: page.streamTextContent(),
+          container,
+          viewport: baseViewport,
+        });
+        textLayerInstanceRef.current = textLayer;
+        await textLayer.render();
+        if (isCancelled) return;
+
+        // Prevent accidental whole-page selection jump when dragging slightly past line end
+        const endDiv = document.createElement('div');
+        endDiv.className = 'endOfContent';
+        container.appendChild(endDiv);
+      } catch (err: any) {
+        if (err?.name !== 'AbortException' && err?.name !== 'RenderingCancelledException') {
+          console.warn(`Error rendering text layer for page ${pageNum}:`, err);
+        }
+      }
+    };
+
+    renderTextLayer();
+
+    return () => {
+      isCancelled = true;
+      if (textLayerInstanceRef.current) {
+        try {
+          textLayerInstanceRef.current.cancel();
+        } catch (e) {}
+        textLayerInstanceRef.current = null;
+      }
+    };
+  }, [isNearViewport, pdfDoc, pageNum, rotation]);
+
+  const handleTextMouseDown = () => {
+    textLayerRef.current?.classList.add('selecting');
+    const clearSelecting = () => {
+      textLayerRef.current?.classList.remove('selecting');
+      window.removeEventListener('mouseup', clearSelecting);
+    };
+    window.addEventListener('mouseup', clearSelecting);
+  };
+
   return (
     <div
       id={`pdf-page-${pageNum}`}
@@ -230,6 +305,15 @@ const PdfPageItem: React.FC<PdfPageItemProps> = React.memo(({
         }}
         className="w-full h-full bg-white rounded-sm"
       />
+      <div
+        ref={textLayerRef}
+        onMouseDown={handleTextMouseDown}
+        style={{
+          ['--scale-factor' as any]: `var(--pdf-zoom, ${scale})`,
+          display: isNearViewport ? 'block' : 'none',
+        }}
+        className={`textLayer hadu-pdf-text-layer${isDarkTheme ? ' hadu-pdf-text-dark' : ''}`}
+      />
       {!isNearViewport && (
         <div className="w-full h-full flex flex-col items-center justify-center text-neutral-500 select-none">
           <span className="text-xs font-mono font-medium">Page {pageNum}</span>
@@ -247,6 +331,7 @@ export const PdfReader: React.FC<PdfReaderProps> = ({
   onOutlineLoaded,
   jumpToPage,
   rotation: externalRotation,
+  onRotationChange,
   zoomAction,
   onZoomChange,
   onPersistZoom
@@ -263,6 +348,10 @@ export const PdfReader: React.FC<PdfReaderProps> = ({
   const [defaultHeight, setDefaultHeight] = useState<number>(792);
 
   const activeRotation = externalRotation !== undefined ? externalRotation : internalRotation;
+  const activeRotationRef = useRef<number>(activeRotation);
+  activeRotationRef.current = activeRotation;
+  const onRotationChangeRef = useRef(onRotationChange);
+  onRotationChangeRef.current = onRotationChange;
 
   // Refs for race-free scroll tracking, smooth CSS-var zoom animation, and jump synchronization
   const currentPageRef = useRef<number>(book.currentPage || 1);
@@ -489,6 +578,7 @@ export const PdfReader: React.FC<PdfReaderProps> = ({
   // Load PDF Document
   useEffect(() => {
     let isCancelled = false;
+    let loadedDoc: any = null;
     setIsLoading(true);
     restoredBookIdRef.current = null;
 
@@ -505,7 +595,11 @@ export const PdfReader: React.FC<PdfReaderProps> = ({
         });
 
         const doc = await loadingTask.promise;
-        if (isCancelled) return;
+        if (isCancelled) {
+          doc.destroy?.().catch(() => {});
+          return;
+        }
+        loadedDoc = doc;
 
         setPdfDoc(doc);
         setTotalPages(doc.numPages);
@@ -612,6 +706,7 @@ export const PdfReader: React.FC<PdfReaderProps> = ({
 
     return () => {
       isCancelled = true;
+      loadedDoc?.destroy?.().catch?.(() => {});
     };
   }, [book.id]);
 
@@ -807,6 +902,19 @@ export const PdfReader: React.FC<PdfReaderProps> = ({
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) {
         return;
       }
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A')) {
+        const textLayerEl = document.querySelector(`#pdf-page-${currentPageRef.current} .textLayer`);
+        if (textLayerEl) {
+          e.preventDefault();
+          const range = document.createRange();
+          range.selectNodeContents(textLayerEl);
+          const selection = window.getSelection();
+          selection?.removeAllRanges();
+          selection?.addRange(range);
+          document.dispatchEvent(new Event('hadu:selection-updated'));
+        }
+        return;
+      }
       if (e.key === '+' || e.key === '=') {
         animateScaleTo(targetScaleRef.current + 0.15, { persist: true });
       } else if (e.key === '-') {
@@ -829,10 +937,12 @@ export const PdfReader: React.FC<PdfReaderProps> = ({
         scrollToPage(next);
         onProgressChangeRef.current(next, total, Math.round((next / total) * 100));
       } else if (e.key === 'r' || e.key === 'R') {
-        if (e.shiftKey) {
-          setInternalRotation(r => (r + 270) % 360);
+        const step = e.shiftKey ? 270 : 90;
+        const nextRot = (activeRotationRef.current + step) % 360;
+        if (onRotationChangeRef.current) {
+          onRotationChangeRef.current(nextRot);
         } else {
-          setInternalRotation(r => (r + 90) % 360);
+          setInternalRotation(nextRot);
         }
       }
     };
@@ -841,14 +951,22 @@ export const PdfReader: React.FC<PdfReaderProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [defaultWidth, computeOptimalScale, scrollToPage, animateScaleTo]);
 
-  // Pinch / Ctrl + Wheel Zoom
-  const handleWheel = (e: React.WheelEvent) => {
-    if (e.ctrlKey || e.metaKey) {
-      e.preventDefault();
-      const delta = e.deltaY < 0 ? 0.12 : -0.12;
-      animateScaleTo(targetScaleRef.current + delta, { persist: true, durationMs: 80 });
-    }
-  };
+  // Pinch / Ctrl + Wheel Zoom (non-passive native listener so browser zoom is prevented)
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+        const delta = e.deltaY < 0 ? 0.12 : -0.12;
+        animateScaleTo(targetScaleRef.current + delta, { persist: true, durationMs: 80 });
+      }
+    };
+
+    container.addEventListener('wheel', onWheel, { passive: false });
+    return () => container.removeEventListener('wheel', onWheel);
+  }, [animateScaleTo]);
 
   // Theme styling for PDF canvas
   const getCanvasFilter = () => {
@@ -867,11 +985,12 @@ export const PdfReader: React.FC<PdfReaderProps> = ({
     return 'none';
   };
 
+  const isDarkPdfTheme = settings.theme === 'dark' || settings.theme === 'amoled';
+
   return (
     <div 
       ref={containerRef}
       onScroll={handleScroll}
-      onWheel={handleWheel}
       style={{ overflowAnchor: 'none' }}
       className="relative w-full h-full bg-black overflow-auto select-text pt-32 pb-32 px-2 sm:px-6"
     >
@@ -890,6 +1009,7 @@ export const PdfReader: React.FC<PdfReaderProps> = ({
               scale={scale}
               rotation={activeRotation}
               themeFilter={getCanvasFilter()}
+              isDarkTheme={isDarkPdfTheme}
               defaultWidth={defaultWidth}
               defaultHeight={defaultHeight}
               initialNearViewport={Math.abs(pageNum - initialStartPageRef.current) <= 2}

@@ -9,8 +9,8 @@ import { LibrarySkeleton } from './components/LibrarySkeleton';
 import { ReaderContainer } from './components/Reader/ReaderContainer';
 import { AddBookModal } from './components/AddBookModal';
 import { BookDetailsModal } from './components/BookDetailsModal';
-import { CrossPlatformGuideModal } from './components/CrossPlatformGuideModal';
 import { ShortcutsModal } from './components/ShortcutsModal';
+import { ConfirmDialog } from './components/ConfirmDialog';
 import { GlobalDropzone } from './components/GlobalDropzone';
 import { ToastProvider, useToast } from './context/ToastContext';
 
@@ -19,27 +19,48 @@ function AppContent() {
   const [activeBook, setActiveBook] = useState<Book | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [formatFilter, setFormatFilter] = useState<BookFormat | 'all'>('all');
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>(() => {
+    try {
+      const saved = window.localStorage.getItem('hadu:viewMode');
+      if (saved === 'grid' || saved === 'list') return saved;
+    } catch {}
+    return 'grid';
+  });
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('hadu:darkMode');
+      if (saved === 'true') return true;
+      if (saved === 'false') return false;
+    } catch {}
     return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
   });
 
   // Modals
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
-  const [isPlatformModalOpen, setIsPlatformModalOpen] = useState<boolean>(false);
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState<boolean>(false);
   const [editingBook, setEditingBook] = useState<Book | null>(null);
+  const [pendingDeleteBook, setPendingDeleteBook] = useState<Book | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const { showToast } = useToast();
 
-  // Sync dark mode class
+  // Sync & persist dark mode preference
   useEffect(() => {
     if (isDarkMode) {
       document.documentElement.classList.add('dark');
     } else {
       document.documentElement.classList.remove('dark');
     }
+    try {
+      window.localStorage.setItem('hadu:darkMode', String(isDarkMode));
+    } catch {}
   }, [isDarkMode]);
+
+  // Persist library view mode
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('hadu:viewMode', viewMode);
+    } catch {}
+  }, [viewMode]);
 
   // Load books from Dexie (clean empty library on first launch)
   const refreshBooks = async () => {
@@ -92,15 +113,21 @@ function AppContent() {
     showToast(`Moved to ${shelf}`, 'info');
   };
 
-  const handleDeleteBook = async (id: string) => {
-    if (window.confirm('Are you sure you want to delete this book?')) {
-      await deleteBook(id);
-      setBooks(prev => prev.filter(b => b.id !== id));
-      if (activeBook?.id === id) {
-        setActiveBook(null);
-      }
-      showToast('Book deleted from your library', 'info');
+  const handleDeleteBook = (id: string) => {
+    const target = books.find((b) => b.id === id) || null;
+    setPendingDeleteBook(target);
+  };
+
+  const confirmDeleteBook = async () => {
+    if (!pendingDeleteBook) return;
+    const id = pendingDeleteBook.id;
+    setPendingDeleteBook(null);
+    await deleteBook(id);
+    setBooks(prev => prev.filter(b => b.id !== id));
+    if (activeBook?.id === id) {
+      setActiveBook(null);
     }
+    showToast('Book deleted from your library', 'info');
   };
 
   // If a book is currently being read, render ReaderContainer
@@ -114,7 +141,7 @@ function AppContent() {
   }
 
   return (
-    <div className="relative min-h-screen bg-vellum-100 dark:bg-espresso-950 text-vellum-900 dark:text-espresso-50 flex flex-col transition-colors selection:bg-ribbon-600 selection:text-white overflow-x-hidden">
+    <div className="relative min-h-screen bg-vellum-100 dark:bg-espresso-950 text-vellum-900 dark:text-espresso-50 flex flex-col transition-colors overflow-x-hidden">
       {/* Subtle Warm Reading-Lamp Ambient Glow Layer (for frosted glass refraction) */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
         <div className="absolute -top-32 -left-24 w-[32rem] h-[32rem] rounded-full bg-ribbon-400/20 dark:bg-ribbon-400/15 blur-3xl" />
@@ -135,7 +162,6 @@ function AppContent() {
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         onOpenAddModal={() => setIsAddModalOpen(true)}
-        onOpenShortcutsModal={() => setIsShortcutsModalOpen(true)}
         isDarkMode={isDarkMode}
         onToggleDarkMode={() => setIsDarkMode(prev => !prev)}
       />
@@ -171,7 +197,7 @@ function AppContent() {
               className="w-4 h-4 rounded-md object-cover border border-white/15 shrink-0"
             />
             <span>
-              <span className="font-serif font-bold text-vellum-800 dark:text-espresso-100">HADU</span> — Your books, your device, your privacy. 100% offline.
+              <span className="font-serif font-bold text-vellum-800 dark:text-espresso-100">HADU</span> — Your books, your device, your privacy. Local-first reading.
             </span>
           </p>
           <div className="flex items-center gap-3">
@@ -200,14 +226,24 @@ function AppContent() {
         onOpenBook={handleOpenBook}
       />
 
-      <CrossPlatformGuideModal
-        isOpen={isPlatformModalOpen}
-        onClose={() => setIsPlatformModalOpen(false)}
-      />
-
       <ShortcutsModal
         isOpen={isShortcutsModalOpen}
         onClose={() => setIsShortcutsModalOpen(false)}
+      />
+
+      <ConfirmDialog
+        isOpen={!!pendingDeleteBook}
+        title="Delete book from library?"
+        description={
+          pendingDeleteBook
+            ? `Remove "${pendingDeleteBook.title}" along with its saved bookmarks, highlights, and reading progress? This cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete Book"
+        cancelLabel="Keep Book"
+        isDestructive
+        onConfirm={confirmDeleteBook}
+        onCancel={() => setPendingDeleteBook(null)}
       />
     </div>
   );

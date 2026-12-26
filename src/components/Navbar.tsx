@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Search, Plus, LayoutGrid, List,
-  Moon, Sun, Menu, X, Keyboard, Filter, Check
+  Moon, Sun, Menu, X, Filter, Check
 } from 'lucide-react';
 import { BookFormat } from '../types/book';
 
@@ -14,7 +14,6 @@ interface NavbarProps {
   viewMode: 'grid' | 'list';
   onViewModeChange: (mode: 'grid' | 'list') => void;
   onOpenAddModal: () => void;
-  onOpenShortcutsModal: () => void;
   isDarkMode: boolean;
   onToggleDarkMode: () => void;
 }
@@ -37,7 +36,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   viewMode,
   onViewModeChange,
   onOpenAddModal,
-  onOpenShortcutsModal,
   isDarkMode,
   onToggleDarkMode
 }) => {
@@ -218,7 +216,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     HADU
                   </span>
                   <span className="px-1.5 py-0.5 text-[9px] font-semibold bg-ribbon-100/90 dark:bg-ribbon-400/20 text-ribbon-700 dark:text-ribbon-300 rounded-md">
-                    v1.0
+                    v{__APP_VERSION__}
                   </span>
                 </div>
               </div>
@@ -311,17 +309,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                   ) : (
                     <Moon className="w-4 h-4 text-ribbon-600" />
                   )}
-                </button>
-
-                <button
-                  onClick={() => {
-                    closeSidebar();
-                    onOpenShortcutsModal();
-                  }}
-                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-vellum-900/5 dark:hover:bg-white/10 active:scale-[0.99] transition-all text-xs font-medium text-vellum-900 dark:text-espresso-50"
-                >
-                  <span>Keyboard Shortcuts</span>
-                  <Keyboard className="w-4 h-4 text-ribbon-600 dark:text-ribbon-400" />
                 </button>
               </div>
             </div>

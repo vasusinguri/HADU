@@ -1,5 +1,5 @@
-import React from 'react';
-import { X, Keyboard, ArrowLeft, ArrowRight, ZoomIn, ZoomOut, Maximize, Volume2, Bookmark, Moon } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { X, Keyboard, ArrowLeft, ArrowRight, ZoomIn, Maximize } from 'lucide-react';
 
 interface ShortcutsModalProps {
   isOpen: boolean;
@@ -10,6 +10,18 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({
   isOpen,
   onClose
 }) => {
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const shortcuts = [
@@ -24,9 +36,14 @@ export const ShortcutsModal: React.FC<ShortcutsModalProps> = ({
       icon: <ArrowLeft className="w-4 h-4 text-ribbon-600 dark:text-ribbon-400" />
     },
     {
-      keys: ['+ / -'],
-      description: 'Zoom in or out (PDF & Comic archives)',
+      keys: ['+ / -', 'Ctrl+0'],
+      description: 'Zoom in, out, or reset zoom (PDF & CBZ)',
       icon: <ZoomIn className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+    },
+    {
+      keys: ['R'],
+      description: 'Rotate page 90° clockwise (Shift+R reverse)',
+      icon: <Keyboard className="w-4 h-4 text-amber-600 dark:text-amber-400" />
     },
     {
       keys: ['F11'],

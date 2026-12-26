@@ -77,6 +77,103 @@
   font-family: 'OpenDyslexic', 'Comic Sans MS', sans-serif !important;
 }
 
+/* HADU Theme Text Selection (Ribbon Amber / Ochre) */
+::selection {
+  background: rgba(217, 119, 6, 0.28);
+  color: #1C1917;
+}
+
+.dark ::selection {
+  background: rgba(245, 158, 11, 0.36);
+  color: #FFFDF9;
+}
+
+/* PDF.js v4 TextLayer overlay for crisp selectable/copyable PDF text */
+.textLayer.hadu-pdf-text-layer {
+  position: absolute;
+  text-align: initial;
+  inset: 0;
+  overflow: clip;
+  opacity: 1;
+  line-height: 1;
+  -webkit-text-size-adjust: none;
+  -moz-text-size-adjust: none;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: transparent;
+  z-index: 10;
+  pointer-events: auto;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.textLayer.hadu-pdf-text-layer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+}
+
+.textLayer.hadu-pdf-text-layer > :not(.markedContent),
+.textLayer.hadu-pdf-text-layer .markedContent span:not(.markedContent) {
+  z-index: 1;
+}
+
+.textLayer.hadu-pdf-text-layer span.markedContent {
+  top: 0;
+  height: 0;
+}
+
+.textLayer.hadu-pdf-text-layer span[role="img"] {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  user-select: none;
+  cursor: default;
+}
+
+/* Keep selected PDF glyphs transparent so underlying canvas text stays razor-sharp */
+.textLayer.hadu-pdf-text-layer ::selection {
+  color: transparent;
+  background: rgba(217, 119, 6, 0.34);
+}
+
+.textLayer.hadu-pdf-text-layer ::-moz-selection {
+  color: transparent;
+  background: rgba(217, 119, 6, 0.34);
+}
+
+.textLayer.hadu-pdf-text-layer.hadu-pdf-text-dark ::selection {
+  color: transparent;
+  background: rgba(245, 158, 11, 0.42);
+}
+
+.textLayer.hadu-pdf-text-layer.hadu-pdf-text-dark ::-moz-selection {
+  color: transparent;
+  background: rgba(245, 158, 11, 0.42);
+}
+
+.textLayer.hadu-pdf-text-layer br::selection,
+.textLayer.hadu-pdf-text-layer br::-moz-selection {
+  background: transparent;
+}
+
+.textLayer.hadu-pdf-text-layer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  user-select: none;
+}
+
+.textLayer.hadu-pdf-text-layer.selecting .endOfContent {
+  top: 0;
+}
+
 /* HADU Frosted Glass & Luminous Selector System */
 @layer components {
   .hadu-glass {

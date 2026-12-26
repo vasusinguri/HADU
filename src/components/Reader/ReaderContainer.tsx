@@ -56,6 +56,8 @@ export const ReaderContainer: React.FC<ReaderContainerProps> = ({
   const [isAudioBarOpen, setIsAudioBarOpen] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [jumpTarget, setJumpTarget] = useState<string | number | null>(null);
+  const [epubJumpPct, setEpubJumpPct] = useState<{ pct: number; id: number } | null>(null);
+  const [epubStepAction, setEpubStepAction] = useState<{ dir: 'prev' | 'next'; id: number } | null>(null);
   const [pdfScale, setPdfScale] = useState<number>(book.zoomScale || 1.25);
   const [pdfFitScale, setPdfFitScale] = useState<number>(1.25);
   const [pdfZoomAction, setPdfZoomAction] = useState<{ type: 'in' | 'out' | 'reset'; id: number } | null>(null);
@@ -91,215 +93,9 @@ export const ReaderContainer: React.FC<ReaderContainerProps> = ({
     setActiveEpubLoc({});
     setActiveSectionId(undefined);
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    setPdfScale(book.zoomScale || 1.25);
-    setPdfFitScale(1.25);
+    const defaultZoom = book.format === 'cbz' ? 1.0 : 1.25;
+    setPdfScale(book.zoomScale || defaultZoom);
+    setPdfFitScale(defaultZoom);
     setPdfZoomAction(null);
     getStoredSettings().then(setSettings);
     getBookmarksForBook(book.id).then(setBookmarks);
@@ -325,6 +121,29 @@ export const ReaderContainer: React.FC<ReaderContainerProps> = ({
     return () => clearInterval(timer);
   }, [book.id]);
 
+  // Layered Escape handling: close active panel first, otherwise return to library
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (isSettingsOpen) {
+        setIsSettingsOpen(false);
+        return;
+      }
+      if (isSidebarOpen) {
+        setIsSidebarOpen(false);
+        return;
+      }
+      if (isAudioBarOpen) {
+        setIsAudioBarOpen(false);
+        return;
+      }
+      void flushPendingZoomSave().then(onBackToLibrary);
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isSettingsOpen, isSidebarOpen, isAudioBarOpen, flushPendingZoomSave, onBackToLibrary]);
+
   // Progress update handler
   const handleProgressChange = (page: number, total: number, pct: number, loc?: string) => {
     setCurrentPage(page);
@@ -342,7 +161,7 @@ export const ReaderContainer: React.FC<ReaderContainerProps> = ({
         spread: 70,
         origin: { y: 0.6 }
       });
-      showToast('Congratulations! You finished the book! 🎉', 'success');
+      showToast('Congratulations! You finished the book! ðŸŽ‰', 'success');
     }
   };
 
@@ -385,7 +204,7 @@ export const ReaderContainer: React.FC<ReaderContainerProps> = ({
       percentage
     });
     setBookmarks(prev => [newBm, ...prev]);
-    showToast(`Bookmark added at ${title} 🔖`, 'success');
+    showToast(`Bookmark added at ${title} ðŸ”–`, 'success');
   };
 
   const handleDeleteBookmark = async (id: string) => {
@@ -429,7 +248,7 @@ export const ReaderContainer: React.FC<ReaderContainerProps> = ({
   // Determine container background / color theme (PDF viewport backdrop stays pure black)
   const getThemeClass = () => {
     if (book.format === 'pdf') {
-      return 'bg-black text-espresso-50 selection:bg-ribbon-500';
+      return 'bg-black text-espresso-50';
     }
     switch (settings.theme) {
       case 'sepia':
@@ -437,11 +256,11 @@ export const ReaderContainer: React.FC<ReaderContainerProps> = ({
       case 'sage':
         return 'bg-[#f0f4f1] text-[#1c2826] selection:bg-[#c8d8cd]';
       case 'dark':
-        return 'bg-espresso-900 text-espresso-50 selection:bg-ribbon-500';
+        return 'bg-espresso-900 text-espresso-50';
       case 'amoled':
-        return 'bg-black text-espresso-50 selection:bg-ribbon-500';
+        return 'bg-black text-espresso-50';
       default:
-        return 'bg-vellum-50 text-vellum-900 selection:bg-ribbon-600 selection:text-white';
+        return 'bg-vellum-50 text-vellum-900';
     }
   };
 
@@ -468,8 +287,10 @@ export const ReaderContainer: React.FC<ReaderContainerProps> = ({
     setPdfZoomAction((prev) => ({ type, id: (prev?.id ?? 0) + 1 }));
   };
 
+  const supportsZoomControls = book.format === 'pdf' || book.format === 'cbz';
+
   const renderPdfZoomControls = (visibilityClass: string) => {
-    if (book.format !== 'pdf') return null;
+    if (!supportsZoomControls) return null;
     return (
       <div
         className={`items-center gap-0.5 p-0.5 rounded-xl bg-vellum-900/5 dark:bg-white/[0.07] border border-vellum-400/35 dark:border-white/15 shrink-0 ${visibilityClass}`}
@@ -676,6 +497,7 @@ export const ReaderContainer: React.FC<ReaderContainerProps> = ({
             book={book}
             settings={settings}
             rotation={rotation}
+            onRotationChange={setRotation}
             onProgressChange={(page, total, pct) => handleProgressChange(page, total, pct)}
             onPageTextExtracted={setExtractedText}
             onOutlineLoaded={setToc}
@@ -698,6 +520,8 @@ export const ReaderContainer: React.FC<ReaderContainerProps> = ({
             onTocLoaded={setToc}
             onActiveLocationChange={setActiveEpubLoc}
             jumpToCfiOrHref={typeof jumpTarget === 'string' ? jumpTarget : null}
+            jumpToPercentage={epubJumpPct}
+            stepAction={epubStepAction}
           />
         )}
 
@@ -717,6 +541,15 @@ export const ReaderContainer: React.FC<ReaderContainerProps> = ({
           <ComicReader
             book={book}
             settings={settings}
+            rotation={rotation}
+            onRotationChange={setRotation}
+            jumpToPage={typeof jumpTarget === 'number' ? jumpTarget : null}
+            zoomAction={pdfZoomAction}
+            onZoomChange={(newScale, fitScale) => {
+              setPdfScale(newScale);
+              setPdfFitScale(fitScale);
+            }}
+            onPersistZoom={handlePersistPdfZoom}
             onProgressChange={(page, total, pct) => handleProgressChange(page, total, pct)}
           />
         )}
@@ -730,24 +563,34 @@ export const ReaderContainer: React.FC<ReaderContainerProps> = ({
       {/* ========================================================= */}
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`fixed bottom-3 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 ${book.format === 'pdf' ? 'sm:w-[min(94vw,48rem)]' : 'sm:w-[min(92vw,42rem)]'
+        className={`fixed bottom-3 inset-x-3 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 ${supportsZoomControls ? 'sm:w-[min(94vw,48rem)]' : 'sm:w-[min(92vw,42rem)]'
           } z-40 rounded-2xl hadu-frost text-vellum-900 dark:text-espresso-50 px-4 sm:px-6 py-3 flex flex-col gap-2 select-none transition-all duration-300 ease-in-out ${showControls ? 'translate-y-0 opacity-100 pointer-events-auto' : 'translate-y-[calc(100%+1.5rem)] opacity-0 pointer-events-none'
           }`}
       >
         {/* Page counter centered on desktop; shares header row with compact zoom pill on phones */}
         <div
-          className={`flex items-center text-xs sm:text-sm font-mono font-semibold tracking-wider text-vellum-800 dark:text-espresso-100 ${book.format === 'pdf' ? 'justify-between sm:justify-center' : 'justify-center'
+          className={`flex items-center text-xs sm:text-sm font-mono font-semibold tracking-wider text-vellum-800 dark:text-espresso-100 ${supportsZoomControls ? 'justify-between sm:justify-center' : 'justify-center'
             }`}
         >
-          <span>{currentPage} of {totalPages}</span>
+          <span>
+            {book.format === 'epub'
+              ? `${percentage}% Â· Ch. ${currentPage} of ${totalPages}`
+              : `${currentPage} of ${totalPages}`}
+          </span>
           {renderPdfZoomControls('flex sm:hidden')}
         </div>
 
         {/* Page Slider / Scrubber Row */}
         <div className="flex items-center gap-2 sm:gap-3 w-full">
           <button
-            onClick={() => handleJumpPage(currentPage - 1)}
-            disabled={currentPage <= 1}
+            onClick={() => {
+              if (book.format === 'epub') {
+                setEpubStepAction((prev) => ({ dir: 'prev', id: (prev?.id ?? 0) + 1 }));
+              } else {
+                handleJumpPage(currentPage - 1);
+              }
+            }}
+            disabled={book.format === 'epub' ? percentage <= 0 : currentPage <= 1}
             className="p-1.5 rounded-xl hover:bg-vellum-900/5 dark:hover:bg-white/10 hover:text-ribbon-700 dark:hover:text-ribbon-300 active:scale-95 disabled:opacity-30 disabled:pointer-events-none transition text-vellum-700 dark:text-espresso-200 shrink-0"
             title="Previous Page"
           >
@@ -756,28 +599,39 @@ export const ReaderContainer: React.FC<ReaderContainerProps> = ({
 
           <input
             type="range"
-            min={1}
-            max={Math.max(1, totalPages)}
+            min={book.format === 'epub' ? 0 : 1}
+            max={book.format === 'epub' ? 100 : Math.max(1, totalPages)}
             step={1}
-            value={currentPage}
+            value={book.format === 'epub' ? percentage : currentPage}
             onChange={(e) => {
               const val = parseInt(e.target.value, 10);
-              handleJumpPage(val);
+              if (book.format === 'epub') {
+                setPercentage(val);
+                setEpubJumpPct((prev) => ({ pct: val, id: (prev?.id ?? 0) + 1 }));
+              } else {
+                handleJumpPage(val);
+              }
             }}
             className="flex-1 h-2 bg-vellum-900/15 dark:bg-white/15 rounded-lg appearance-none cursor-pointer accent-ribbon-600 hover:accent-ribbon-500 dark:accent-ribbon-400"
-            title={`Seek page: ${currentPage}`}
+            title={book.format === 'epub' ? `Seek book: ${percentage}%` : `Seek page: ${currentPage}`}
           />
 
           <button
-            onClick={() => handleJumpPage(currentPage + 1)}
-            disabled={currentPage >= totalPages}
+            onClick={() => {
+              if (book.format === 'epub') {
+                setEpubStepAction((prev) => ({ dir: 'next', id: (prev?.id ?? 0) + 1 }));
+              } else {
+                handleJumpPage(currentPage + 1);
+              }
+            }}
+            disabled={book.format === 'epub' ? percentage >= 100 : currentPage >= totalPages}
             className="p-1.5 rounded-xl hover:bg-vellum-900/5 dark:hover:bg-white/10 hover:text-ribbon-700 dark:hover:text-ribbon-300 active:scale-95 disabled:opacity-30 disabled:pointer-events-none transition text-vellum-700 dark:text-espresso-200 shrink-0"
             title="Next Page"
           >
             <ChevronRight className="w-5 h-5" />
           </button>
 
-          {book.format === 'pdf' && (
+          {supportsZoomControls && (
             <>
               <div className="hidden sm:block w-px h-5 bg-vellum-400/35 dark:bg-white/15 shrink-0" />
               {renderPdfZoomControls('hidden sm:flex')}
@@ -792,7 +646,7 @@ export const ReaderContainer: React.FC<ReaderContainerProps> = ({
                 ? 'hadu-pill-active'
                 : 'hover:bg-vellum-900/5 dark:hover:bg-white/10 text-vellum-700 dark:text-espresso-200 hover:text-ribbon-700 dark:hover:text-ribbon-300'
               }`}
-            title="Rotate Page 90°"
+            title="Rotate Page 90Â°"
           >
             <RotateCw className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>

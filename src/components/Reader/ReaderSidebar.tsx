@@ -2,9 +2,9 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Bookmark, Highlight, Book } from '../../types/book';
 import { 
   X, ListTree, Bookmark as BookmarkIcon, Highlighter, 
-  BarChart3, Plus, Trash2, ExternalLink, Clock, BookOpen, Quote, ChevronDown
+  BarChart3, Plus, Trash2, ExternalLink, Clock, BookOpen, ChevronDown
 } from 'lucide-react';
-import { formatReadingTime } from '../../utils/fileParser';
+import { formatReadingTime, formatFileSize } from '../../utils/fileParser';
 import {
   formatTocPageRange,
   isTocItemDirectMatch,
@@ -539,7 +539,7 @@ export const ReaderSidebar: React.FC<ReaderSidebarProps> = ({
               <div className="flex justify-between text-vellum-600 dark:text-espresso-300">
                 <span>File Size:</span>
                 <span className="font-mono">
-                  {(book.fileSize / 1024).toFixed(1)} KB
+                  {formatFileSize(book.fileSize)}
                 </span>
               </div>
               <div className="flex justify-between text-vellum-600 dark:text-espresso-300">

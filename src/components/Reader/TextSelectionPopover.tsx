@@ -1,7 +1,13 @@
-import React, { useState, useEffect } from 'react';
-import { Highlighter, Volume2, Copy, Check, MessageSquarePlus, X } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Volume2, Copy, Check, MessageSquarePlus, X } from 'lucide-react';
 import { ttsService } from '../../utils/tts';
 import { useToast } from '../../context/ToastContext';
+
+interface SelectionEventDetail {
+  text: string;
+  rect: { left: number; top: number; width: number; height: number } | null;
+  doc?: Document;
+}
 
 interface TextSelectionPopoverProps {
   onAddHighlight: (text: string, color: string, note?: string) => void;
@@ -12,14 +18,38 @@ export const TextSelectionPopover: React.FC<TextSelectionPopoverProps> = ({
 }) => {
   const [position, setPosition] = useState<{ x: number; y: number } | null>(null);
   const [selectedText, setSelectedText] = useState<string>('');
+  const [selectedColor, setSelectedColor] = useState<string>('#fef08a');
   const [isNoteInputOpen, setIsNoteInputOpen] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [copied, setCopied] = useState(false);
+  const activeDocRef = useRef<Document | null>(null);
   const { showToast } = useToast();
 
   useEffect(() => {
-    const handleMouseUp = () => {
-      // Delay slightly to let browser update selection
+    const positionPopover = (rect: { left: number; top: number; width: number; height: number }, text: string, doc: Document) => {
+      const popoverWidth = 280;
+      activeDocRef.current = doc;
+      setSelectedText(text);
+      setPosition({
+        x: Math.max(16, Math.min(window.innerWidth - popoverWidth - 16, rect.left + rect.width / 2 - popoverWidth / 2)),
+        y: Math.max(76, Math.min(window.innerHeight - 120, rect.top - 52)),
+      });
+    };
+
+    const updatePopoverFromSelection = (e?: Event) => {
+      const detail = (e as CustomEvent<SelectionEventDetail> | undefined)?.detail;
+      if (detail) {
+        if (!detail.text || !detail.rect) {
+          if (!isNoteInputOpen) {
+            setPosition(null);
+            setSelectedText('');
+          }
+          return;
+        }
+        positionPopover(detail.rect, detail.text, detail.doc ?? document);
+        return;
+      }
+
       setTimeout(() => {
         const selection = window.getSelection();
         if (!selection || selection.isCollapsed) {
@@ -31,48 +61,59 @@ export const TextSelectionPopover: React.FC<TextSelectionPopoverProps> = ({
         }
 
         const text = selection.toString().trim();
-        if (text.length > 2) {
+        if (text.length > 0 && selection.rangeCount > 0) {
           const range = selection.getRangeAt(0);
-          const rect = range.getBoundingClientRect();
-          setSelectedText(text);
-          setPosition({
-            x: Math.max(16, Math.min(window.innerWidth - 280, rect.left + rect.width / 2 - 120)),
-            y: Math.max(10, rect.top - 50)
-          });
+          positionPopover(range.getBoundingClientRect(), text, document);
         }
       }, 50);
     };
 
     const handleSelectionChange = () => {
       const selection = window.getSelection();
+      if (activeDocRef.current && activeDocRef.current !== document) return;
       if ((!selection || selection.isCollapsed) && !isNoteInputOpen) {
         setPosition(null);
         setSelectedText('');
       }
     };
 
-    document.addEventListener('mouseup', handleMouseUp);
+    const handleKeyUp = (e: KeyboardEvent) => {
+      if (e.shiftKey || ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A'))) {
+        updatePopoverFromSelection();
+      }
+    };
+
+    document.addEventListener('mouseup', updatePopoverFromSelection);
+    document.addEventListener('keyup', handleKeyUp);
     document.addEventListener('selectionchange', handleSelectionChange);
+    document.addEventListener('hadu:selection-updated', updatePopoverFromSelection);
 
     return () => {
-      document.removeEventListener('mouseup', handleMouseUp);
+      document.removeEventListener('mouseup', updatePopoverFromSelection);
+      document.removeEventListener('keyup', handleKeyUp);
       document.removeEventListener('selectionchange', handleSelectionChange);
+      document.removeEventListener('hadu:selection-updated', updatePopoverFromSelection);
     };
   }, [isNoteInputOpen]);
 
   if (!position || !selectedText) return null;
 
   const handleHighlight = (color: string) => {
+    setSelectedColor(color);
     onAddHighlight(selectedText, color, noteText.trim() ? noteText : undefined);
     showToast('Highlight saved to notes! ✨', 'success');
     setIsNoteInputOpen(false);
     setNoteText('');
     setPosition(null);
-    window.getSelection()?.removeAllRanges();
+    (activeDocRef.current ?? document).getSelection?.()?.removeAllRanges();
   };
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(selectedText);
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(selectedText);
+    } catch {
+      (activeDocRef.current ?? document).execCommand?.('copy');
+    }
     setCopied(true);
     showToast('Text copied to clipboard', 'info');
     setTimeout(() => setCopied(false), 2000);
@@ -132,10 +173,20 @@ export const TextSelectionPopover: React.FC<TextSelectionPopoverProps> = ({
         {/* Copy Text */}
         <button
           onClick={handleCopy}
-          className="p-1.5 rounded-lg hover:bg-white/15 text-espresso-200 hover:text-white transition-colors"
-          title="Copy"
+          className="flex items-center gap-1 px-2 py-1 rounded-lg hover:bg-white/15 text-espresso-100 hover:text-white font-medium transition-colors"
+          title="Copy (Ctrl+C)"
         >
-          {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+          {copied ? (
+            <>
+              <Check className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="text-[11px] text-emerald-300">Copied</span>
+            </>
+          ) : (
+            <>
+              <Copy className="w-3.5 h-3.5" />
+              <span className="text-[11px]">Copy</span>
+            </>
+          )}
         </button>
 
         {/* Close */}
@@ -155,13 +206,13 @@ export const TextSelectionPopover: React.FC<TextSelectionPopoverProps> = ({
             placeholder="Add a thought or note..."
             value={noteText}
             onChange={(e) => setNoteText(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleHighlight('#fef08a')}
+            onKeyDown={(e) => e.key === 'Enter' && handleHighlight(selectedColor)}
             className="w-56 px-2.5 py-1.5 text-xs bg-white/10 rounded-lg text-espresso-50 border border-white/15 outline-none focus:ring-1 focus:ring-ribbon-500"
             autoFocus
           />
           <div className="flex justify-end gap-1">
             <button
-              onClick={() => handleHighlight('#fef08a')}
+              onClick={() => handleHighlight(selectedColor)}
               className="px-2.5 py-1 bg-ribbon-400 hover:bg-ribbon-300 text-espresso-950 rounded-md text-[10px] font-semibold"
             >
               Save Note

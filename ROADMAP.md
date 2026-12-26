@@ -42,21 +42,33 @@ Use this file to capture ideas, think through goals *before* coding, and track w
 
 ## In Progress
 
-- **Microsoft Store Update (`v1.1.0.0`):** Upload `release/HADU-Store-1.1.0-x64.appx` as a new submission in Partner Center so the installed Store app receives the expandable Table of Contents update.
+- **Microsoft Store Update (`v1.1.0.0`):** Certification in progress (submitted Dec 23, 2026).
+- **`v1.2.0` Local Working Build:** Tier 1 bug/polish sweep (12 items) + PDF selectable/copyable text + minimal home screen/sidebar fixes complete and build-verified; ready for feature selection, version bump (`1.2.0`), and Store `.appx` rebuild.
 
 ---
 
-## Next (`v1.1.0` continued / future versions)
+## Next *(Queued Feature Tiers)*
 
-*(Move 1–3 prioritized items here from `Ideas`, filled out with the Feature Card Template above.)*
+### Core Reading Value *(formerly Tier 1 features)*
+- [ ] **In-Book Full-Text Search (`Ctrl+F`):** Search inside PDF, EPUB, and TXT/MD with match counts and prev/next navigation.
+- [ ] **Clickable, Persistent Inline Highlights:** Jump from Notes cards directly to their page/CFI and paint saved highlights back onto PDF/EPUB pages.
+- [ ] **Library Backup & Restore (Export / Import):** Surface UI for `exportLibraryMetadata()` + full restore so progress, bookmarks, and notes stay portable.
 
-- [ ] Add Microsoft Store link/badge to `README.md` once `v1.0.0.0` goes live.
+### Power-Reader Polish *(Tier 2)*
+- [ ] **Windows File Associations (`.pdf`, `.epub`, `.cbz`, `.md`, `.txt`):** Open books straight into HADU from File Explorer.
+- [ ] **Fast Navigation Pack:** `Ctrl+G` jump-to-page input, Expand/Collapse All TOC button, editable Tags/Collections in `BookDetailsModal`, double-click zoom toggle + drag-to-pan.
+- [ ] **True 100% Offline Typography:** Bundle subsetted `.woff2` fonts (`Inter`, `Merriweather`, `JetBrains Mono`, `OpenDyslexic`) in `public/fonts/`.
+
+### Housekeeping
+- [ ] Add Microsoft Store link/badge to `README.md` once Store badge/link is ready.
 - [ ] Optional: add `name: HADU ${{ github.ref_name }}` in `.github/workflows/release-windows.yml` if you want automated release titles prefixed with `HADU`.
 
 ---
 
-## Ideas / Backlog
+## Ideas / Backlog *(Tier 3 — Architecture & Future Scale)*
 
-*(Write rough ideas here first — refine them with `/grill-me` before moving them to **Next**.)*
+*(Refine with `/grill-me` before moving to **Next**.)*
 
-- [ ] *(Add your next feature idea here using the template above)*
+- [ ] Split `PdfReader.tsx` and `ReaderContainer.tsx` into focused modules before adding search and inline highlights.
+- [ ] Two-page spread mode for landscape PDFs and wide desktop displays.
+- [ ] Reading goals & subtle session streak stats on the Stats tab.

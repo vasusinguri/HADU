@@ -13,6 +13,8 @@ interface EpubReaderProps {
   onTocLoaded?: (toc: any[]) => void;
   onActiveLocationChange?: (info: { href?: string; page?: number }) => void;
   jumpToCfiOrHref?: string | null;
+  jumpToPercentage?: { pct: number; id: number } | null;
+  stepAction?: { dir: 'prev' | 'next'; id: number } | null;
 }
 
 export const EpubReader: React.FC<EpubReaderProps> = ({
@@ -22,15 +24,14 @@ export const EpubReader: React.FC<EpubReaderProps> = ({
   onChapterTextExtracted,
   onTocLoaded,
   onActiveLocationChange,
-  jumpToCfiOrHref
+  jumpToCfiOrHref,
+  jumpToPercentage,
+  stepAction
 }) => {
   const viewerRef = useRef<HTMLDivElement>(null);
   const epubBookRef = useRef<any>(null);
   const renditionRef = useRef<any>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [currentCfi, setCurrentCfi] = useState<string>(book.currentLocation || '');
-  const [currentPercentage, setCurrentPercentage] = useState<number>(book.progress || 0);
-  const [currentChapterTitle, setCurrentChapterTitle] = useState<string>('');
   const tocRef = useRef<any[]>([]);
 
   // Initialize EPUB Book & Rendition
@@ -180,6 +181,63 @@ export const EpubReader: React.FC<EpubReaderProps> = ({
       });
       renditionRef.current = rendition;
 
+      // Forward text selection inside EPUB iframe to outer TextSelectionPopover
+      rendition.hooks.content.register((contents: any) => {
+        const iframeDoc: Document | undefined = contents?.document;
+        const iframeWin: Window | undefined = contents?.window;
+        if (!iframeDoc || !iframeWin) return;
+
+        const emitSelection = (delayMs = 30) => {
+          window.setTimeout(() => {
+            const sel = iframeWin.getSelection?.();
+            if (!sel || sel.isCollapsed || sel.rangeCount === 0) {
+              document.dispatchEvent(
+                new CustomEvent('hadu:selection-updated', {
+                  detail: { text: '', rect: null, doc: iframeDoc },
+                })
+              );
+              return;
+            }
+            const text = sel.toString().trim();
+            if (!text) return;
+            const rangeRect = sel.getRangeAt(0).getBoundingClientRect();
+            const iframeEl = (iframeWin.frameElement as HTMLElement | null) ?? viewerRef.current?.querySelector('iframe');
+            const frameRect = iframeEl ? iframeEl.getBoundingClientRect() : { left: 0, top: 0 };
+            document.dispatchEvent(
+              new CustomEvent('hadu:selection-updated', {
+                detail: {
+                  text,
+                  rect: {
+                    left: frameRect.left + rangeRect.left,
+                    top: frameRect.top + rangeRect.top,
+                    width: rangeRect.width,
+                    height: rangeRect.height,
+                  },
+                  doc: iframeDoc,
+                },
+              })
+            );
+          }, delayMs);
+        };
+
+        iframeDoc.addEventListener('mouseup', () => emitSelection(40));
+        iframeDoc.addEventListener('keyup', (e: KeyboardEvent) => {
+          if (e.shiftKey || ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A'))) {
+            emitSelection(40);
+          }
+        });
+        iframeDoc.addEventListener('selectionchange', () => {
+          const sel = iframeWin.getSelection?.();
+          if (!sel || sel.isCollapsed) {
+            document.dispatchEvent(
+              new CustomEvent('hadu:selection-updated', {
+                detail: { text: '', rect: null, doc: iframeDoc },
+              })
+            );
+          }
+        });
+      });
+
       // Apply initial theme styles
       applyThemeStyles(rendition, settings);
 
@@ -195,13 +253,11 @@ export const EpubReader: React.FC<EpubReaderProps> = ({
       rendition.on('relocated', (location: any) => {
         if (!location?.start) return;
         const cfi = location.start.cfi;
-        setCurrentCfi(cfi);
 
         let pct = 0;
         let bookPage: number | undefined;
         if (epubInstance.locations?.length()) {
           pct = Math.round(epubInstance.locations.percentageFromCfi(cfi) * 100) || 0;
-          setCurrentPercentage(pct);
           const locIdx = epubInstance.locations.locationFromCfi(cfi);
           if (typeof locIdx === 'number' && locIdx >= 0) {
             bookPage = Math.min(epubInstance.locations.length(), locIdx + 1);
@@ -214,14 +270,6 @@ export const EpubReader: React.FC<EpubReaderProps> = ({
 
         const displayedPage = location.start.displayed?.page || 1;
         const totalPages = location.start.displayed?.total || 100;
-
-        // Try to identify current chapter label
-        if (location.start.href && tocRef.current.length > 0) {
-          const match = tocRef.current.find(item => item.href && location.start.href.includes(item.href.split('#')[0]));
-          if (match && match.label) {
-            setCurrentChapterTitle(match.label.trim());
-          }
-        }
 
         onProgressChange(displayedPage, totalPages, pct, cfi);
 
@@ -332,6 +380,10 @@ export const EpubReader: React.FC<EpubReaderProps> = ({
       a: {
         color: `${s.theme === 'dark' || s.theme === 'amoled' ? '#F59E0B' : '#B45309'} !important`,
         'text-decoration': 'underline'
+      },
+      '::selection': {
+        background: `${s.theme === 'dark' || s.theme === 'amoled' ? 'rgba(245, 158, 11, 0.36)' : 'rgba(217, 119, 6, 0.28)'} !important`,
+        color: `${s.theme === 'dark' || s.theme === 'amoled' ? '#FFFDF9' : '#1C1917'} !important`
       }
     });
 
@@ -364,6 +416,24 @@ export const EpubReader: React.FC<EpubReaderProps> = ({
       renditionRef.current.next();
     }
   }, []);
+
+  // Jump by whole-book percentage from ReaderContainer's single floating dock
+  useEffect(() => {
+    if (!jumpToPercentage || !epubBookRef.current?.locations?.length() || !renditionRef.current) {
+      return;
+    }
+    const cfi = epubBookRef.current.locations.cfiFromPercentage(jumpToPercentage.pct / 100);
+    if (cfi) {
+      renditionRef.current.display(cfi);
+    }
+  }, [jumpToPercentage]);
+
+  // Step prev/next page from ReaderContainer's single floating dock
+  useEffect(() => {
+    if (!stepAction) return;
+    if (stepAction.dir === 'prev') prevPage();
+    else nextPage();
+  }, [stepAction, prevPage, nextPage]);
 
   // Keyboard navigation
   useEffect(() => {
@@ -400,20 +470,8 @@ export const EpubReader: React.FC<EpubReaderProps> = ({
     }
   };
 
-  // Slider scrub handler
-  const handleScrubChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const pct = Number(e.target.value);
-    setCurrentPercentage(pct);
-    if (epubBookRef.current?.locations?.length() && renditionRef.current) {
-      const cfi = epubBookRef.current.locations.cfiFromPercentage(pct / 100);
-      if (cfi) {
-        renditionRef.current.display(cfi);
-      }
-    }
-  };
-
   return (
-    <div 
+    <div
       className="relative w-full h-full flex flex-col items-center justify-center select-text"
       onClick={handleContainerClick}
     >
@@ -434,7 +492,7 @@ export const EpubReader: React.FC<EpubReaderProps> = ({
       </button>
 
       {/* EPUB Render Container */}
-      <div 
+      <div
         ref={viewerRef}
         className="w-full h-full max-w-5xl mx-auto overflow-hidden px-2 sm:px-6"
       />
@@ -447,48 +505,6 @@ export const EpubReader: React.FC<EpubReaderProps> = ({
       >
         <ChevronRight className="w-5 h-5" />
       </button>
-
-      {/* Interactive Bottom Scrub & Chapter Timeline Bar */}
-      <div 
-        className="absolute bottom-2 z-20 w-full max-w-md px-4 py-2 rounded-full backdrop-blur-md bg-vellum-50/85 dark:bg-espresso-850/85 shadow-md border border-vellum-300 dark:border-espresso-700 flex items-center gap-3 transition-opacity"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <button
-          onClick={prevPage}
-          className="p-1 rounded-full hover:bg-vellum-200 dark:hover:bg-espresso-800 text-vellum-700 dark:text-espresso-200 transition-colors"
-          title="Previous Page"
-        >
-          <ChevronLeft className="w-4 h-4" />
-        </button>
-
-        <div className="flex-1 flex flex-col justify-center">
-          {currentChapterTitle && (
-            <span className="text-[10px] text-vellum-600 dark:text-espresso-300 font-medium truncate text-center mb-0.5">
-              {currentChapterTitle}
-            </span>
-          )}
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={currentPercentage}
-            onChange={handleScrubChange}
-            className="w-full h-1.5 bg-vellum-300 dark:bg-espresso-700 rounded-lg appearance-none cursor-pointer accent-ribbon-600 dark:accent-ribbon-400"
-          />
-        </div>
-
-        <span className="text-[11px] font-mono font-medium text-vellum-700 dark:text-espresso-200 min-w-[36px] text-right">
-          {currentPercentage}%
-        </span>
-
-        <button
-          onClick={nextPage}
-          className="p-1 rounded-full hover:bg-vellum-200 dark:hover:bg-espresso-800 text-vellum-700 dark:text-espresso-200 transition-colors"
-          title="Next Page"
-        >
-          <ChevronRight className="w-4 h-4" />
-        </button>
-      </div>
     </div>
   );
 };

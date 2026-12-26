@@ -1,10 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Book, BookFormat, BookShelf } from '../types/book';
 import { BookCard } from './BookCard';
 import { 
-  BookOpen, Plus, ArrowUpDown, Play, Clock
+  BookOpen, Plus, ArrowUpDown
 } from 'lucide-react';
-import { formatReadingTime } from '../utils/fileParser';
 
 interface LibraryViewProps {
   books: Book[];
@@ -32,7 +31,21 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onOpenAddModal
 }) => {
   const [activeShelf, setActiveShelf] = useState<BookShelf | 'all'>('all');
-  const [sortBy, setSortBy] = useState<'recent' | 'title' | 'progress' | 'added'>('recent');
+  const [sortBy, setSortBy] = useState<'recent' | 'title' | 'progress' | 'added'>(() => {
+    try {
+      const saved = window.localStorage.getItem('hadu:sortBy');
+      if (saved === 'recent' || saved === 'title' || saved === 'progress' || saved === 'added') {
+        return saved;
+      }
+    } catch {}
+    return 'recent';
+  });
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('hadu:sortBy', sortBy);
+    } catch {}
+  }, [sortBy]);
 
   // Filter & Sort books
   const filteredBooks = useMemo(() => {
@@ -81,115 +94,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     return books.filter(b => b.isFavorite).length;
   }, [books]);
 
-  const continueBook = useMemo(() => {
-    if (books.length === 0) return null;
-    const inProgress = books
-      .filter((b) => b.progress > 0 && b.progress < 100)
-      .sort((a, b) => (b.lastReadAt || 0) - (a.lastReadAt || 0));
-    if (inProgress.length > 0) return inProgress[0];
-    return [...books].sort((a, b) => (b.lastReadAt || 0) - (a.lastReadAt || 0))[0];
-  }, [books]);
-
-  const showSpotlight =
-    Boolean(continueBook) &&
-    activeShelf === 'all' &&
-    formatFilter === 'all' &&
-    !searchQuery.trim();
-
   return (
     <div className="w-full px-4 sm:px-6 lg:px-8 xl:px-10 pt-5 pb-8 sm:pt-7 space-y-6 animate-fade-in">
-      {/* Continue Reading Spotlight Banner */}
-      {showSpotlight && continueBook && (
-        <div
-          onClick={() => onOpenBook(continueBook)}
-          className="group relative overflow-hidden rounded-3xl hadu-frost p-4 sm:p-5 hover:shadow-[0_14px_34px_-10px_rgba(180,83,9,0.22)] dark:hover:shadow-[0_14px_34px_-10px_rgba(245,158,11,0.18)] hover:border-ribbon-500/70 dark:hover:border-ribbon-400/60 transition-all cursor-pointer"
-        >
-          {/* Blurred Cover Color Aura */}
-          {continueBook.coverUrl && (
-            <>
-              <img
-                src={continueBook.coverUrl}
-                alt=""
-                aria-hidden="true"
-                className="pointer-events-none absolute -left-8 -bottom-10 w-56 h-56 object-cover blur-3xl opacity-25 dark:opacity-35 scale-125 transition-transform duration-700"
-              />
-              <img
-                src={continueBook.coverUrl}
-                alt=""
-                aria-hidden="true"
-                className="pointer-events-none absolute -right-10 -top-10 w-64 h-64 object-cover blur-3xl opacity-35 dark:opacity-45 scale-125 group-hover:scale-150 transition-transform duration-700"
-              />
-            </>
-          )}
-
-          <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-4 min-w-0">
-              {/* Miniature Cover */}
-              <div className="w-14 h-20 sm:w-16 sm:h-24 rounded-xl bg-vellum-200 dark:bg-espresso-800 overflow-hidden shrink-0 shadow-md relative before:absolute before:inset-y-0 before:left-0 before:w-1.5 before:bg-black/35 before:z-10 border border-vellum-300/80 dark:border-white/10">
-                {continueBook.coverUrl ? (
-                  <img
-                    src={continueBook.coverUrl}
-                    alt={continueBook.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center">
-                    <BookOpen className="w-6 h-6 text-vellum-500 dark:text-espresso-400" />
-                  </div>
-                )}
-              </div>
-
-              {/* Meta & Glowing Progress */}
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-ribbon-100 dark:bg-ribbon-400/20 text-ribbon-800 dark:text-ribbon-300 border border-ribbon-300/70 dark:border-ribbon-400/30">
-                    Continue Reading
-                  </span>
-                  <span className="text-[10px] font-mono uppercase text-vellum-500 dark:text-espresso-300">
-                    {continueBook.format}
-                  </span>
-                </div>
-
-                <h2 className="text-sm sm:text-base font-bold text-vellum-900 dark:text-espresso-50 truncate group-hover:text-ribbon-700 dark:group-hover:text-ribbon-300 transition-colors">
-                  {continueBook.title}
-                </h2>
-                <p className="text-xs text-vellum-600 dark:text-espresso-300 truncate">
-                  {continueBook.author}
-                  {continueBook.currentPage ? ` · Page ${continueBook.currentPage}${continueBook.totalPages ? ` of ${continueBook.totalPages}` : ''}` : ''}
-                </p>
-
-                <div className="flex items-center gap-3 pt-1 max-w-sm">
-                  <div className="flex-1 h-1.5 rounded-full bg-vellum-200 dark:bg-espresso-800 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-ribbon-600 to-ribbon-400 shadow-[0_0_8px_rgba(245,158,11,0.55)] transition-all duration-300"
-                      style={{ width: `${continueBook.progress}%` }}
-                    />
-                  </div>
-                  <span className="text-[11px] font-mono font-semibold text-vellum-700 dark:text-espresso-200 shrink-0">
-                    {continueBook.progress}%
-                  </span>
-                  <span className="hidden md:flex items-center gap-1 text-[11px] text-vellum-500 dark:text-espresso-400 shrink-0">
-                    <Clock className="w-3 h-3" />
-                    {formatReadingTime(continueBook.readingTimeMinutes || 0)}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <button
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpenBook(continueBook);
-              }}
-              className="self-start sm:self-center px-4 py-2 rounded-xl text-xs hadu-pill-active flex items-center gap-1.5 active:scale-95 transition-all shrink-0"
-            >
-              <Play className="w-3.5 h-3.5 fill-current" />
-              <span>{continueBook.progress > 0 ? 'Resume' : 'Start Reading'}</span>
-            </button>
-          </div>
-        </div>
-      )}
-
       {/* Shelves & Sorting Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-vellum-300/70 dark:border-white/10 pb-4">
         {/* Segmented Frosted Shelf Track (Left Edge) */}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Book, BookShelf } from '../types/book';
 import { 
   BookOpen, Star, MoreVertical, Trash2, Download, 
@@ -27,6 +27,31 @@ export const BookCard: React.FC<BookCardProps> = ({
   onEditMetadata
 }) => {
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const handleClickOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      window.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [menuOpen]);
 
   const getFormatBadgeColor = (format: Book['format']) => {
     switch (format) {
@@ -47,15 +72,89 @@ export const BookCard: React.FC<BookCardProps> = ({
     }
   };
 
+  const renderContextMenu = (alignClass = 'right-0 bottom-full mb-1.5') => (
+    <div className="relative" ref={menuRef} onClick={(e) => e.stopPropagation()}>
+      <button
+        type="button"
+        onClick={() => setMenuOpen((prev) => !prev)}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        aria-label="More book actions"
+        title="More actions"
+        className={`p-1.5 rounded-lg transition-colors ${
+          menuOpen
+            ? 'bg-vellum-200 dark:bg-espresso-700 text-vellum-900 dark:text-espresso-50'
+            : 'hover:bg-vellum-200 dark:hover:bg-espresso-800 text-vellum-500 hover:text-vellum-800 dark:text-espresso-400 dark:hover:text-espresso-100'
+        }`}
+      >
+        <MoreVertical className="w-4 h-4" />
+      </button>
+
+      {menuOpen && (
+        <div
+          role="menu"
+          className={`absolute ${alignClass} w-44 hadu-frost rounded-xl py-1.5 z-50 text-xs animate-fade-in text-vellum-900 dark:text-espresso-50`}
+        >
+          <button
+            role="menuitem"
+            onClick={() => { setMenuOpen(false); onOpenBook(book); }}
+            className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-vellum-900/10 dark:hover:bg-white/10 font-medium"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-ribbon-600 dark:text-ribbon-400" />
+            Read Book
+          </button>
+          <button
+            role="menuitem"
+            onClick={() => { setMenuOpen(false); onEditMetadata(book); }}
+            className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-vellum-900/10 dark:hover:bg-white/10 font-medium"
+          >
+            <Edit3 className="w-3.5 h-3.5 text-vellum-600 dark:text-espresso-300" />
+            Edit Details
+          </button>
+          <button
+            role="menuitem"
+            onClick={() => {
+              setMenuOpen(false);
+              onUpdateShelf(book.id, book.shelf === 'completed' ? 'reading' : 'completed');
+            }}
+            className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-vellum-900/10 dark:hover:bg-white/10 font-medium"
+          >
+            <CheckCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            {book.shelf === 'completed' ? 'Mark as Reading' : 'Mark as Finished'}
+          </button>
+          <button
+            role="menuitem"
+            onClick={() => { setMenuOpen(false); handleDownload(); }}
+            className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-vellum-900/10 dark:hover:bg-white/10 font-medium"
+          >
+            <Download className="w-3.5 h-3.5 text-vellum-600 dark:text-espresso-300" />
+            Export File
+          </button>
+          <div className="my-1 border-t border-vellum-300/60 dark:border-white/10" />
+          <button
+            role="menuitem"
+            onClick={() => { setMenuOpen(false); onDeleteBook(book.id); }}
+            className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-rose-700 dark:text-rose-400 hover:bg-rose-500/15 font-medium"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            Delete Book
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
   // GRID VIEW (Physical Book Aesthetic)
   if (viewMode === 'grid') {
     return (
       <div 
-        className="group relative flex flex-col hadu-glass rounded-2xl shadow-sm hover:shadow-[0_14px_34px_-10px_rgba(180,83,9,0.28)] dark:hover:shadow-[0_14px_34px_-10px_rgba(245,158,11,0.22)] hover:border-ribbon-500 dark:hover:border-ribbon-400 hover:-translate-y-1.5 transition-all duration-300 overflow-hidden cursor-pointer"
+        className={`group relative flex flex-col hadu-glass rounded-2xl shadow-sm hover:shadow-[0_14px_34px_-10px_rgba(180,83,9,0.28)] dark:hover:shadow-[0_14px_34px_-10px_rgba(245,158,11,0.22)] hover:border-ribbon-500 dark:hover:border-ribbon-400 hover:-translate-y-1.5 transition-all duration-300 cursor-pointer ${
+          menuOpen ? 'z-40' : 'z-0'
+        }`}
         onClick={() => onOpenBook(book)}
       >
         {/* Cover Container with 3D Book Spine Shadow */}
-        <div className="relative aspect-[2/3] w-full overflow-hidden bg-vellum-200 dark:bg-espresso-800 flex items-center justify-center select-none before:absolute before:inset-y-0 before:left-0 before:w-3.5 before:bg-gradient-to-r before:from-black/40 before:to-transparent before:z-10 after:absolute after:inset-y-0 after:right-0 after:w-1 after:bg-gradient-to-l after:from-white/30 after:to-transparent after:z-10">
+        <div className="relative aspect-[2/3] w-full rounded-t-2xl overflow-hidden bg-vellum-200 dark:bg-espresso-800 flex items-center justify-center select-none before:absolute before:inset-y-0 before:left-0 before:w-3.5 before:bg-gradient-to-r before:from-black/40 before:to-transparent before:z-10 after:absolute after:inset-y-0 after:right-0 after:w-1 after:bg-gradient-to-l after:from-white/30 after:to-transparent after:z-10">
           {book.coverUrl ? (
             <img
               src={book.coverUrl}
@@ -140,58 +239,7 @@ export const BookCard: React.FC<BookCardProps> = ({
               </span>
 
               {/* Context Menu Button */}
-              <div className="relative" onClick={(e) => e.stopPropagation()}>
-                <button
-                  onClick={() => setMenuOpen(!menuOpen)}
-                  className="p-1 rounded-lg hover:bg-vellum-200 dark:hover:bg-espresso-800 text-vellum-500 hover:text-vellum-800 dark:text-espresso-400 dark:hover:text-espresso-100 transition-colors"
-                >
-                  <MoreVertical className="w-3.5 h-3.5" />
-                </button>
-
-                {menuOpen && (
-                  <div className="absolute right-0 bottom-full mb-1 w-44 hadu-frost rounded-xl py-1.5 z-30 text-xs animate-fade-in text-vellum-900 dark:text-espresso-50">
-                    <button
-                      onClick={() => { setMenuOpen(false); onOpenBook(book); }}
-                      className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-vellum-900/10 dark:hover:bg-white/10 font-medium"
-                    >
-                      <BookOpen className="w-3.5 h-3.5 text-ribbon-600 dark:text-ribbon-400" />
-                      Read Book
-                    </button>
-                    <button
-                      onClick={() => { setMenuOpen(false); onEditMetadata(book); }}
-                      className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-vellum-900/10 dark:hover:bg-white/10 font-medium"
-                    >
-                      <Edit3 className="w-3.5 h-3.5 text-vellum-600 dark:text-espresso-300" />
-                      Edit Details
-                    </button>
-                    <button
-                      onClick={() => {
-                        setMenuOpen(false);
-                        onUpdateShelf(book.id, book.shelf === 'completed' ? 'reading' : 'completed');
-                      }}
-                      className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-vellum-900/10 dark:hover:bg-white/10 font-medium"
-                    >
-                      <CheckCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                      {book.shelf === 'completed' ? 'Mark as Reading' : 'Mark as Finished'}
-                    </button>
-                    <button
-                      onClick={() => { setMenuOpen(false); handleDownload(); }}
-                      className="w-full px-3 py-1.5 text-left flex items-center gap-2 hover:bg-vellum-900/10 dark:hover:bg-white/10 font-medium"
-                    >
-                      <Download className="w-3.5 h-3.5 text-vellum-600 dark:text-espresso-300" />
-                      Export File
-                    </button>
-                    <div className="my-1 border-t border-vellum-300/60 dark:border-white/10" />
-                    <button
-                      onClick={() => { setMenuOpen(false); onDeleteBook(book.id); }}
-                      className="w-full px-3 py-1.5 text-left flex items-center gap-2 text-rose-700 dark:text-rose-400 hover:bg-rose-500/15 font-medium"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      Delete Book
-                    </button>
-                  </div>
-                )}
-              </div>
+              {renderContextMenu('right-0 bottom-full mb-1.5')}
             </div>
           </div>
         </div>
@@ -203,7 +251,9 @@ export const BookCard: React.FC<BookCardProps> = ({
   return (
     <div
       onClick={() => onOpenBook(book)}
-      className="group relative flex items-center justify-between p-3.5 hadu-glass rounded-2xl shadow-sm hover:shadow-[0_10px_28px_-8px_rgba(180,83,9,0.22)] dark:hover:shadow-[0_10px_28px_-8px_rgba(245,158,11,0.18)] hover:border-ribbon-500 dark:hover:border-ribbon-400 transition-all cursor-pointer"
+      className={`group relative flex items-center justify-between p-3.5 hadu-glass rounded-2xl shadow-sm hover:shadow-[0_10px_28px_-8px_rgba(180,83,9,0.22)] dark:hover:shadow-[0_10px_28px_-8px_rgba(245,158,11,0.18)] hover:border-ribbon-500 dark:hover:border-ribbon-400 transition-all cursor-pointer ${
+        menuOpen ? 'z-40' : 'z-0'
+      }`}
     >
       <div className="flex items-center gap-3.5 overflow-hidden">
         {/* Thumbnail with mini spine shadow */}
@@ -262,13 +312,7 @@ export const BookCard: React.FC<BookCardProps> = ({
           <span>Read</span>
         </button>
 
-        <button
-          onClick={() => onDeleteBook(book.id)}
-          className="p-1.5 text-vellum-500 dark:text-espresso-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-          title="Delete book"
-        >
-          <Trash2 className="w-4 h-4" />
-        </button>
+        {renderContextMenu('right-0 top-full mt-1.5')}
       </div>
     </div>
   );
