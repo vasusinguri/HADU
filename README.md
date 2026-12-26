@@ -2,18 +2,23 @@
 
 A modern, privacy-first **Windows Desktop & Web E-Book Reader** for **PDF, EPUB, TXT, Markdown, and CBZ** formats. Designed with a *Vellum & Smoked Ink* aesthetic, frosted acrylic surfaces, and 100% local offline storage—every book, bookmark, highlight, reading progress, and per-book zoom scale stays on your own device.
 
+## Download
+
+- **Windows (Recommended — Signed & Auto-Updating):** [Get HADU on the Microsoft Store](https://apps.microsoft.com/detail/9N1M6G6BF91W)
+- **GitHub Releases (Source & Unsigned Builds):** [View Releases](https://github.com/vasusinguri/HADU/releases)
+
 ---
 
 ## Features
 
 ### Multi-Format Reading Engine
-- **PDF (`.pdf`)**: Powered by Mozilla's `pdfjs-dist` (`pdf.worker.min.mjs`). Includes smooth GPU-interpolated zooming, individual per-book zoom persistence, horizontal panning when zoomed in, outline/TOC page range tracking, rotation, pure-black edge framing, and reading color filters.
+- **PDF (`.pdf`)**: Powered by Mozilla's `pdfjs-dist` (`pdf.worker.min.mjs`). Includes selectable/copyable text with Ribbon Amber highlighting, smooth GPU-interpolated zooming, individual per-book zoom persistence, expandable multi-level outline/TOC page ranges, rotation, pure-black edge framing, and reading color filters.
 - **EPUB (`.epub`)**: Powered by `epubjs`. Supports reflowable paginated or continuous scrolling, dynamic chapter page counts, TOC navigation, and CFI progress persistence.
 - **Text (`.txt`) & Markdown (`.md`)**: Reflowable section reader with automatic heading detection and custom typography controls.
 - **Comic Archives (`.cbz`)**: Extracts and views image comic archives locally via `jszip`.
 
 ### UI & Reading Experience
-- **Vellum & Smoked Ink Theme**: Translucent frosted docks, sidebars, spotlight Continue Reading card, and luminous active selectors.
+- **Vellum & Smoked Ink Theme**: Clean, minimal home library with translucent frosted docks, sidebars, delete/edit modals, and luminous active selectors.
 - **Distraction-Free Tap Controls**: Tap anywhere while reading to toggle the ReadEra-style 3-line section header (`Section: <name> - page X / Y`), brightness dimmer, and page scrubber + zoom pill.
 - **Customization**: Light, Sepia, Sage, Dark, and OLED reading themes; Merriweather, Inter, JetBrains Mono, and OpenDyslexic fonts; adjustable font size, spacing, and margins.
 - **Bookmarks, Highlights & Notes**: Save inline text highlights with personal notes and quick page bookmarks.
@@ -45,9 +50,9 @@ npm run build:win
 npm run build:win:store
 ```
 Outputs to `release/`:
-- `HADU-Setup-1.0.0.exe` — Windows NSIS installer wizard (Desktop & Start Menu shortcuts)
-- `HADU-Portable-1.0.0.exe` — Standalone portable executable
-- `HADU-Store-1.0.0-x64.appx` — Microsoft Store AppX/MSIX submission package
+- `HADU-Setup-<version>.exe` — Windows NSIS installer wizard (Desktop & Start Menu shortcuts)
+- `HADU-Portable-<version>.exe` — Standalone portable executable
+- `HADU-Store-<version>-x64.appx` — Microsoft Store AppX/MSIX submission package
 
 ### 3. Run in Web Development Mode
 ```powershell

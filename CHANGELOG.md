@@ -9,9 +9,9 @@ This project follows [Semantic Versioning](https://semver.org/):
 
 ---
 
-## [1.2.0] - Unreleased
+## [1.2.0] - 2026-12-26
 
-*Includes the unreleased fixes originally planned for `1.1.1`. Because new features were added before publishing, `1.1.1` was never released separately and everything below is bundled together into `1.2.0`.*
+*Packaged as `HADU-Store-1.2.0-x64.appx` (`Version="1.2.0.0"`). Includes the unreleased fixes originally planned for `1.1.1`. Because new features were added before publishing, `1.1.1` was never released separately and everything below is bundled together into `1.2.0`.*
 
 ### Added
 - **Selectable & Copyable PDF Text (`PdfReader.tsx`, `src/index.css`, `TextSelectionPopover.tsx`):** Added a PDF.js v4 `TextLayer` overlay synchronized with `--pdf-zoom` so users can highlight, select, and copy text directly with the mouse, `Ctrl+C`, or page-scoped `Ctrl+A` without affecting smooth zoom or page rendering.

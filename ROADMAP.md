@@ -38,12 +38,17 @@ Use this file to capture ideas, think through goals *before* coding, and track w
 - Added collapsible chevron expand/collapse tree UI in `ReaderSidebar.tsx` with aligned page ranges, direct jump navigation on Parts/Chapters/Topics, auto-expanding active branch, and recursive search
 - Packaged into `release/HADU-Store-1.1.0-x64.appx` (`Version="1.1.0.0"`)
 
+### `v1.2.0` — PDF Text Selection, UI Polish & 12-Item Quality Sweep *(Dec 2026)*
+- Selectable & copyable PDF text (`TextLayer` synced with `--pdf-zoom`), Ribbon Amber selection theme, enhanced Copy popover (with EPUB iframe forwarding & color persistence)
+- Removed Continue Reading banner on Home screen, removed Keyboard Shortcuts button from sidebar, dynamic `__APP_VERSION__` sidebar badge
+- Completed 12-item bug/polish sweep: `BookDetailsModal` hooks & state sync, `BookCard` unclipped menu & List View parity, EPUB single frosted dock, PDF non-passive `Ctrl+Wheel` zoom & unified rotation, `ComicReader` parity & CBZ covers, persisted UI preferences, layered `Escape` closing, frosted delete confirm dialog, selection CSS fix, storage/size/font copy fixes, `fileParser.ts` memory cleanup, and dead-code pruning
+- Packaged into `release/HADU-Store-1.2.0-x64.appx` (`Version="1.2.0.0"`)
+
 ---
 
 ## In Progress
 
-- **Microsoft Store Update (`v1.1.0.0`):** Certification in progress (submitted Dec 23, 2026).
-- **`v1.2.0` Local Working Build:** Tier 1 bug/polish sweep (12 items) + PDF selectable/copyable text + minimal home screen/sidebar fixes complete and build-verified; ready for feature selection, version bump (`1.2.0`), and Store `.appx` rebuild.
+- **Microsoft Store Update (`v1.2.0.0`):** Upload `release/HADU-Store-1.2.0-x64.appx` as a new submission in Partner Center so installed Store users receive `v1.2.0`.
 
 ---
 
@@ -60,8 +65,8 @@ Use this file to capture ideas, think through goals *before* coding, and track w
 - [ ] **True 100% Offline Typography:** Bundle subsetted `.woff2` fonts (`Inter`, `Merriweather`, `JetBrains Mono`, `OpenDyslexic`) in `public/fonts/`.
 
 ### Housekeeping
-- [ ] Add Microsoft Store link/badge to `README.md` once Store badge/link is ready.
-- [ ] Optional: add `name: HADU ${{ github.ref_name }}` in `.github/workflows/release-windows.yml` if you want automated release titles prefixed with `HADU`.
+- [x] Add Microsoft Store link to `README.md` and `.github/workflows/release-windows.yml` (`https://apps.microsoft.com/detail/9N1M6G6BF91W`).
+- [x] Add `name: HADU ${{ github.ref_name }}` in `.github/workflows/release-windows.yml`.
 
 ---
 

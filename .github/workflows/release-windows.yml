@@ -38,7 +38,15 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          name: HADU ${{ github.ref_name }}
           generate_release_notes: true
+          body: |
+            > **Recommended Download (Signed & Auto-Updating):**
+            > The latest version of **HADU** is available on the [Microsoft Store](https://apps.microsoft.com/detail/9N1M6G6BF91W).
+            >
+            > *Standalone `.exe` files attached below are unsigned GitHub Actions builds (Windows 11 Smart App Control may block unsigned executables). For the easiest, verified install on Windows, download from the Microsoft Store.*
+
+            ---
           files: |
             release/*.exe
         env:
