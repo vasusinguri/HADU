@@ -75,47 +75,12 @@ git commit -m "Initial release of HADU v1.0.0"
 git remote add origin https://github.com/<your-username>/HADU.git
 git push -u origin main
 
-# Trigger automated Windows .exe GitHub Release
-git tag v1.0.0
-git push origin v1.0.0
-```
 
----
 
-## Project Structure
-
-```text
-├── .github/workflows/
-│   ├── ci.yml                     # CI TypeScript + Vite build verification
-│   └── release-windows.yml        # Automated Windows .exe GitHub Releases workflow
-├── electron/
-│   ├── main.cjs                   # Electron main window, app:// protocol, single-instance lock
-│   ├── preload.cjs                # Secure contextBridge exposing window.__HADU_STORAGE__
-│   └── desktopStorage.cjs         # Windows AppData/library file + metadata persistence
-├── public/
-│   ├── hadu-logo.png              # Brand logo
-│   ├── icon-192.png / icon-512.png# PWA icons
-│   ├── icon.ico                   # Multi-size Windows desktop & installer icon
-│   ├── manifest.json              # PWA configuration
-│   ├── sw.js                      # Offline Service Worker
-│   └── pdf.worker.min.mjs         # Mozilla PDF.js worker
-├── src/
-│   ├── storage/                   # Pluggable HaduStorageAdapter & IndexedDB v2 adapter
-│   ├── db/database.ts             # Unified storage API & file export helpers
-│   ├── components/                # Library UI, frosted modals, navbar, and multi-format readers
-│   ├── types/book.ts              # Core data contracts
-│   └── utils/                     # File parsers, TOC page ranges, and TTS wrapper
-├── electron-builder.json          # Windows NSIS installer & Portable executable config
-├── LICENSE                        # MIT License
-└── vite.config.ts                 # Vite build & relative asset base config
-```
-
----
 
 ## Code signing policy
 
 - **Microsoft Store releases (`.appx`):** Packages uploaded to Microsoft Partner Center (`VasuSinguri.HADU`) are verified, certified, and digitally signed by Microsoft with the official Store signature.
-- **GitHub Releases (`.exe`):** Built exclusively via GitHub Actions on GitHub-hosted `windows-latest` runners using [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml). Standalone `.exe` builds are currently unsigned baseline builds pending future community-backed signing eligibility.
 
 ### Team Roles
 
