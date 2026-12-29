@@ -4,8 +4,7 @@ A modern, privacy-first **Windows Desktop & Web E-Book Reader** for **PDF, EPUB,
 
 ## Download
 
-- **Windows (Recommended — Signed & Auto-Updating):** [Get HADU on the Microsoft Store](https://apps.microsoft.com/detail/9N1M6G6BF91W)
-- **GitHub Releases (Source & Unsigned Builds):** [View Releases](https://github.com/vasusinguri/HADU/releases)
+- **Windows :** [Get HADU on the Microsoft Store](https://apps.microsoft.com/detail/9N1M6G6BF91W)
 
 ---
 
